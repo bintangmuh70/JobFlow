@@ -58,7 +58,8 @@ export function pathToScreen(pathname: string): Screen | null {
   if (clean === "/guru" || clean === "/guru/dasbor") return { name: "gb-dashboard" };
   if (clean === "/guru/siswa") return { name: "gb-students" };
   const guruStudentMatch = clean.match(/^\/guru\/siswa\/([^/]+)$/);
-  if (guruStudentMatch?.[1]) return { name: "gb-student", id: decodeURIComponent(guruStudentMatch[1]) };
+  if (guruStudentMatch?.[1])
+    return { name: "gb-student", id: decodeURIComponent(guruStudentMatch[1]) };
   if (clean === "/guru/progres") return { name: "gb-progress" };
   if (clean === "/guru/statistik") return { name: "gb-stats" };
   if (clean === "/guru/profil") return { name: "gb-profile" };

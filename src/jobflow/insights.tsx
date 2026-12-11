@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { Clock, CalendarX2, TrendingUp, Trophy, Hourglass, XCircle, Calendar, Download } from "lucide-react";
+import {
+  Clock,
+  CalendarX2,
+  TrendingUp,
+  Trophy,
+  Hourglass,
+  XCircle,
+  Calendar,
+  Download,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Header, Empty } from "./ui";
@@ -98,7 +107,7 @@ export function RadarScreen() {
                   <a
                     href={buildGoogleCalendarUrl(a, s)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className={cn(
                       "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold",
                       urgent
@@ -143,9 +152,19 @@ export function DashboardScreen() {
   const st = computeStats(apps);
   const stages = [
     { label: "Total lamaran", n: st.total, pct: 100, cls: "bg-primary text-primary-foreground" },
-    { label: "Sampai Interview", n: st.reached, pct: st.reachedPct, cls: "bg-primary/80 text-primary-foreground" },
+    {
+      label: "Sampai Interview",
+      n: st.reached,
+      pct: st.reachedPct,
+      cls: "bg-primary/80 text-primary-foreground",
+    },
     { label: "Offering", n: st.offer, pct: st.offerPct, cls: "bg-success text-primary-foreground" },
-    { label: "Diterima", n: st.accepted, pct: st.acceptedPct, cls: "bg-accepted text-primary-foreground" },
+    {
+      label: "Diterima",
+      n: st.accepted,
+      pct: st.acceptedPct,
+      cls: "bg-accepted text-primary-foreground",
+    },
   ];
   const stats = [
     { label: "Konversi ke interview", v: `${st.reachedPct}%`, icon: TrendingUp },
@@ -183,7 +202,10 @@ export function DashboardScreen() {
                       "flex min-h-[64px] flex-col md:min-h-[80px] items-center justify-center px-2 text-center",
                       s.cls,
                     )}
-                    style={{ width: `${100 - i * 17}%`, clipPath: "polygon(0 0, 100% 0, 92% 100%, 8% 100%)" }}
+                    style={{
+                      width: `${100 - i * 17}%`,
+                      clipPath: "polygon(0 0, 100% 0, 92% 100%, 8% 100%)",
+                    }}
                   >
                     <span className="text-xs font-semibold">{s.label}</span>
                     <span className="text-lg font-extrabold">
@@ -200,8 +222,12 @@ export function DashboardScreen() {
                   className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-card md:p-5"
                 >
                   <s.icon className="h-5 w-5 text-primary" />
-                  <span className="mt-2 text-2xl font-extrabold text-foreground md:text-3xl">{s.v}</span>
-                  <span className="mt-0.5 text-xs font-medium text-muted-foreground">{s.label}</span>
+                  <span className="mt-2 text-2xl font-extrabold text-foreground md:text-3xl">
+                    {s.v}
+                  </span>
+                  <span className="mt-0.5 text-xs font-medium text-muted-foreground">
+                    {s.label}
+                  </span>
                 </div>
               ))}
             </div>

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { toast } from "sonner";
-import { Header, Card, Btn, Field, Input, Select, StatusBadge, Empty } from "./ui";
+import { Header, Card, Btn, Field, Input, Select, StatusBadge, Empty, Modal } from "./ui";
 import { useStore } from "./store";
 import {
   STATUSES,
@@ -68,9 +68,18 @@ const GURU_PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "gb-dashboard": { title: "Dasbor Monitoring", subtitle: `Ringkasan karier siswa ${SCHOOL_NAME}` },
   "gb-students": { title: "Data Siswa Binaan", subtitle: `Daftar siswa & alumni ${SCHOOL_NAME}` },
   "gb-student": { title: "Detail Siswa", subtitle: `Progres lamaran & catatan bimbingan BK` },
-  "gb-progress": { title: "Progres Lamaran", subtitle: "Pantau seluruh lamaran berdasarkan tahapan seleksi" },
-  "gb-stats": { title: "Statistik Penempatan", subtitle: `Rekap penempatan kerja per jurusan ${SCHOOL_NAME}` },
-  "gb-profile": { title: "Profil & Kode Akses", subtitle: "Kelola profil Guru BK dan kode pendaftaran SMKN 53" },
+  "gb-progress": {
+    title: "Progres Lamaran",
+    subtitle: "Pantau seluruh lamaran berdasarkan tahapan seleksi",
+  },
+  "gb-stats": {
+    title: "Statistik Penempatan",
+    subtitle: `Rekap penempatan kerja per jurusan ${SCHOOL_NAME}`,
+  },
+  "gb-profile": {
+    title: "Profil & Kode Akses",
+    subtitle: "Kelola profil Guru BK dan kode pendaftaran SMKN 53",
+  },
 };
 
 export function GuruShell({ children }: { children: ReactNode }) {
@@ -79,18 +88,38 @@ export function GuruShell({ children }: { children: ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
 
   const navItems = [
-    { name: "gb-dashboard" as const, label: "Dasbor", icon: LayoutDashboard, badge: null as number | null },
-    { name: "gb-students" as const, label: "Data Siswa", icon: Users, badge: students.length || null },
-    { name: "gb-progress" as const, label: "Progres Lamaran", icon: LineChart, badge: null as number | null },
+    {
+      name: "gb-dashboard" as const,
+      label: "Dasbor",
+      icon: LayoutDashboard,
+      badge: null as number | null,
+    },
+    {
+      name: "gb-students" as const,
+      label: "Data Siswa",
+      icon: Users,
+      badge: students.length || null,
+    },
+    {
+      name: "gb-progress" as const,
+      label: "Progres Lamaran",
+      icon: LineChart,
+      badge: null as number | null,
+    },
     { name: "gb-stats" as const, label: "Statistik", icon: PieChart, badge: null as number | null },
-    { name: "gb-profile" as const, label: "Profil & Kode", icon: UserRound, badge: null as number | null },
+    {
+      name: "gb-profile" as const,
+      label: "Profil & Kode",
+      icon: UserRound,
+      badge: null as number | null,
+    },
   ];
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await refreshWorkspace();
+    const ok = await refreshWorkspace();
     setRefreshing(false);
-    toast.success("Data siswa diperbarui");
+    if (ok) toast.success("Data siswa diperbarui");
   };
 
   const pageMeta = GURU_PAGE_META[screen.name] ?? GURU_PAGE_META["gb-dashboard"]!;
@@ -113,13 +142,17 @@ export function GuruShell({ children }: { children: ReactNode }) {
             <p className="truncate text-lg font-extrabold leading-none tracking-tight text-foreground">
               {SITE_CONFIG.name} <span className="text-xs font-bold text-primary">BK</span>
             </p>
-            <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{SCHOOL_SHORT_NAME}</p>
+            <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">
+              {SCHOOL_SHORT_NAME}
+            </p>
           </div>
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Navigasi Guru BK">
           {navItems.map((item) => {
-            const active = screen.name === item.name || (item.name === "gb-students" && screen.name === "gb-student");
+            const active =
+              screen.name === item.name ||
+              (item.name === "gb-students" && screen.name === "gb-student");
             return (
               <button
                 key={item.name}
@@ -155,7 +188,9 @@ export function GuruShell({ children }: { children: ReactNode }) {
               {initials}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-foreground">{user?.name ?? "Guru BK"}</p>
+              <p className="truncate text-sm font-bold text-foreground">
+                {user?.name ?? "Guru BK"}
+              </p>
               <p className="truncate text-[11px] text-muted-foreground">{SCHOOL_SHORT_NAME}</p>
             </div>
           </div>
@@ -207,7 +242,8 @@ export function GuruShell({ children }: { children: ReactNode }) {
             <nav className="mt-4 flex flex-wrap gap-2 lg:hidden">
               {navItems.map((item) => {
                 const active =
-                  screen.name === item.name || (item.name === "gb-students" && screen.name === "gb-student");
+                  screen.name === item.name ||
+                  (item.name === "gb-students" && screen.name === "gb-student");
                 return (
                   <button
                     key={item.name}
@@ -231,30 +267,29 @@ export function GuruShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {confirmOut && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-5">
-          <div className="w-full max-w-[360px] rounded-2xl bg-card p-5 shadow-xl">
-            <h2 className="text-lg font-bold text-foreground">Keluar dari Portal Guru {SITE_CONFIG.name}?</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Anda harus masuk kembali untuk memantau data siswa.
-            </p>
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <Btn variant="outline" onClick={() => setConfirmOut(false)}>
-                Batal
-              </Btn>
-              <Btn
-                variant="danger"
-                onClick={() => {
-                  setConfirmOut(false);
-                  void logout();
-                }}
-              >
-                Keluar
-              </Btn>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={confirmOut}
+        onClose={() => setConfirmOut(false)}
+        title={`Keluar dari Portal Guru ${SITE_CONFIG.name}?`}
+        footer={
+          <>
+            <Btn variant="outline" onClick={() => setConfirmOut(false)}>
+              Batal
+            </Btn>
+            <Btn
+              variant="danger"
+              onClick={() => {
+                setConfirmOut(false);
+                void logout().then(() => toast("Anda telah keluar"));
+              }}
+            >
+              Keluar
+            </Btn>
+          </>
+        }
+      >
+        Anda harus masuk kembali untuk memantau data siswa.
+      </Modal>
     </div>
   );
 }
@@ -262,7 +297,9 @@ export function GuruShell({ children }: { children: ReactNode }) {
 export function GuruDashboard() {
   const { students, allApps, go } = useStore();
   const ps = placementStats(students, allApps);
-  const interviewApps = allApps.filter((a) => a.status === "interview" || a.status === "offer").length;
+  const interviewApps = allApps.filter(
+    (a) => a.status === "interview" || a.status === "offer",
+  ).length;
 
   const chartData = STATUSES.map((s) => ({
     status: s,
@@ -273,7 +310,17 @@ export function GuruDashboard() {
   const exportSummary = () => {
     downloadCsv(
       "rekap-lamaran-smkn53-jakarta.csv",
-      ["Nama Siswa", "Status Siswa", "Jurusan", "Email", "Perusahaan", "Posisi", "Sumber", "Status", "Tanggal Melamar"],
+      [
+        "Nama Siswa",
+        "Status Siswa",
+        "Jurusan",
+        "Email",
+        "Perusahaan",
+        "Posisi",
+        "Sumber",
+        "Status",
+        "Tanggal Melamar",
+      ],
       allApps.map((a) => {
         const st = students.find((s) => s.id === a.studentId);
         return [
@@ -297,7 +344,9 @@ export function GuruDashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-foreground">Ikhtisar BKK {SCHOOL_NAME}</h2>
-          <p className="text-xs text-muted-foreground">Data real-time seluruh siswa & alumni binaan</p>
+          <p className="text-xs text-muted-foreground">
+            Data real-time seluruh siswa & alumni binaan
+          </p>
         </div>
         <Btn size="sm" variant="outline" onClick={exportSummary} disabled={allApps.length === 0}>
           <Download className="h-4 w-4" /> Export Rekap CSV
@@ -310,24 +359,33 @@ export function GuruDashboard() {
           <span className="mt-1 text-2xl font-extrabold text-foreground">{students.length}</span>
         </Card>
         <Card className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground">Total Lamaran Terkirim</span>
+          <span className="text-xs font-semibold text-muted-foreground">
+            Total Lamaran Terkirim
+          </span>
           <span className="mt-1 text-2xl font-extrabold text-foreground">{allApps.length}</span>
         </Card>
         <Card className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground">Tahap Interview / Offering</span>
+          <span className="text-xs font-semibold text-muted-foreground">
+            Tahap Interview / Offering
+          </span>
           <span className="mt-1 text-2xl font-extrabold text-primary">{interviewApps}</span>
         </Card>
         <Card className="flex flex-col">
           <span className="text-xs font-semibold text-muted-foreground">Siswa Diterima Kerja</span>
           <span className="mt-1 text-2xl font-extrabold text-success-foreground">
-            {ps.placed} <span className="text-sm font-semibold text-muted-foreground">({ps.placementPct}%)</span>
+            {ps.placed}{" "}
+            <span className="text-sm font-semibold text-muted-foreground">
+              ({ps.placementPct}%)
+            </span>
           </span>
         </Card>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>
-          <h3 className="mb-4 text-base font-bold text-foreground">Distribusi Lamaran per Tahapan</h3>
+          <h3 className="mb-4 text-base font-bold text-foreground">
+            Distribusi Lamaran per Tahapan
+          </h3>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
@@ -383,7 +441,9 @@ export function GuruStudents() {
   const [stageFilter, setStageFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  const majors = Array.from(new Set(students.map((s) => s.major).filter((m): m is string => Boolean(m)))).sort();
+  const majors = Array.from(
+    new Set(students.map((s) => s.major).filter((m): m is string => Boolean(m))),
+  ).sort();
 
   const enriched = students.map((s) => {
     const apps = allApps.filter((a) => a.studentId === s.id);
@@ -428,7 +488,8 @@ export function GuruStudents() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Menampilkan <span className="font-bold text-foreground">{filtered.length}</span> dari {students.length} siswa
+          Menampilkan <span className="font-bold text-foreground">{filtered.length}</span> dari{" "}
+          {students.length} siswa
         </p>
         <Btn size="sm" variant="outline" onClick={exportStudents} disabled={filtered.length === 0}>
           <Download className="h-4 w-4" /> Export CSV
@@ -450,7 +511,10 @@ export function GuruStudents() {
           ariaLabel="Filter jurusan"
           value={majorFilter}
           onChange={setMajorFilter}
-          options={[{ value: "", label: "Semua jurusan" }, ...majors.map((m) => ({ value: m, label: m }))]}
+          options={[
+            { value: "", label: "Semua jurusan" },
+            ...majors.map((m) => ({ value: m, label: m })),
+          ]}
         />
         <Select
           ariaLabel="Filter status siswa"
@@ -491,7 +555,9 @@ export function GuruStudents() {
               </p>
             </div>
             <div className="flex items-center gap-2.5">
-              <span className="text-xs font-semibold text-muted-foreground">{apps.length} lamaran</span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                {apps.length} lamaran
+              </span>
               <span
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold",
@@ -509,24 +575,31 @@ export function GuruStudents() {
             </div>
           </Card>
         ))}
-        {filtered.length === 0 && <Empty text="Tidak ada siswa yang cocok dengan filter pencarian." />}
+        {filtered.length === 0 && (
+          <Empty text="Tidak ada siswa yang cocok dengan filter pencarian." />
+        )}
       </div>
     </div>
   );
 }
 
 export function GuruStudentDetail({ id }: { id: string }) {
-  const { students, allApps, back, guidanceNotes, addGuidanceNote, removeGuidanceNote } = useStore();
+  const { students, allApps, back, guidanceNotes, addGuidanceNote, removeGuidanceNote } =
+    useStore();
   const student = students.find((s) => s.id === id);
   const apps = allApps.filter((a) => a.studentId === id);
   const notes = guidanceNotes.filter((n) => n.studentId === id);
   const [noteText, setNoteText] = useState("");
   const [sending, setSending] = useState(false);
+  const [confirmDelNoteId, setConfirmDelNoteId] = useState<string | null>(null);
 
   if (!student) {
     return (
       <div className="space-y-4">
-        <button onClick={back} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+        <button
+          onClick={back}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
+        >
           <ArrowLeft className="h-4 w-4" /> Kembali ke Data Siswa
         </button>
         <Empty text="Data siswa tidak ditemukan." />
@@ -545,7 +618,10 @@ export function GuruStudentDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-5">
-      <button onClick={back} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+      <button
+        onClick={back}
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
+      >
         <ArrowLeft className="h-4 w-4" /> Kembali ke Data Siswa
       </button>
 
@@ -568,7 +644,9 @@ export function GuruStudentDetail({ id }: { id: string }) {
           </Card>
 
           <section>
-            <h2 className="mb-3 text-base font-bold text-foreground">Daftar Lamaran ({apps.length})</h2>
+            <h2 className="mb-3 text-base font-bold text-foreground">
+              Daftar Lamaran ({apps.length})
+            </h2>
             <div className="space-y-2.5">
               {apps.map((a) => (
                 <Card key={a.id} className="space-y-2">
@@ -590,7 +668,9 @@ export function GuruStudentDetail({ id }: { id: string }) {
                   </div>
                 </Card>
               ))}
-              {apps.length === 0 && <Empty text="Belum ada lamaran yang tercatat untuk siswa ini." />}
+              {apps.length === 0 && (
+                <Empty text="Belum ada lamaran yang tercatat untuk siswa ini." />
+              )}
             </div>
           </section>
         </div>
@@ -618,17 +698,21 @@ export function GuruStudentDetail({ id }: { id: string }) {
 
           <div className="space-y-2 border-t border-border pt-3">
             {notes.length === 0 && (
-              <p className="text-center text-xs text-muted-foreground">Belum ada catatan bimbingan.</p>
+              <p className="text-center text-xs text-muted-foreground">
+                Belum ada catatan bimbingan.
+              </p>
             )}
             {notes.map((n) => (
               <div key={n.id} className="rounded-xl bg-muted p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-foreground">{n.guruName}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-muted-foreground">{fmtDate(n.createdAt)}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {fmtDate(n.createdAt)}
+                    </span>
                     <button
                       aria-label="Hapus catatan"
-                      onClick={() => void removeGuidanceNote(n.id)}
+                      onClick={() => setConfirmDelNoteId(n.id)}
                       className="text-danger-foreground hover:opacity-80"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -641,6 +725,29 @@ export function GuruStudentDetail({ id }: { id: string }) {
           </div>
         </Card>
       </div>
+      <Modal
+        open={!!confirmDelNoteId}
+        onClose={() => setConfirmDelNoteId(null)}
+        title="Hapus catatan bimbingan?"
+        footer={
+          <>
+            <Btn variant="outline" onClick={() => setConfirmDelNoteId(null)}>
+              Batal
+            </Btn>
+            <Btn
+              variant="danger"
+              onClick={() => {
+                if (confirmDelNoteId) void removeGuidanceNote(confirmDelNoteId);
+                setConfirmDelNoteId(null);
+              }}
+            >
+              Hapus
+            </Btn>
+          </>
+        }
+      >
+        Catatan ini akan dihapus dari riwayat bimbingan dan tidak lagi tampil di beranda siswa.
+      </Modal>
     </div>
   );
 }
@@ -672,7 +779,9 @@ export function GuruProgress() {
               onClick={() => setActiveStatus(selected ? "all" : status)}
               className={cn(
                 "flex items-center justify-between border-2 transition-colors",
-                selected ? "border-primary bg-primary-soft/50" : "border-border hover:border-primary",
+                selected
+                  ? "border-primary bg-primary-soft/50"
+                  : "border-border hover:border-primary",
               )}
             >
               <div>
@@ -701,7 +810,8 @@ export function GuruProgress() {
             >
               <div className="min-w-0">
                 <p className="font-bold text-foreground">
-                  {st?.name ?? "Siswa"} · <span className="font-semibold text-primary">{a.company}</span>
+                  {st?.name ?? "Siswa"} ·{" "}
+                  <span className="font-semibold text-primary">{a.company}</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {a.position} · {st?.major ?? "Umum"} · Diperbarui {fmtDate(a.lastUpdated)}
@@ -773,20 +883,26 @@ export function GuruStats() {
         <Card>
           <p className="text-xs font-semibold text-muted-foreground">Aktif Melamar</p>
           <p className="mt-1 text-3xl font-extrabold text-foreground">{ps.active}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{ps.stageCount.none} siswa belum mencatat lamaran.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {ps.stageCount.none} siswa belum mencatat lamaran.
+          </p>
         </Card>
         <Card>
           <p className="text-xs font-semibold text-muted-foreground">Rata-rata Lamaran / Siswa</p>
           <p className="mt-1 text-3xl font-extrabold text-foreground">
             {students.length ? (allApps.length / students.length).toFixed(1) : "0"}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">Total {allApps.length} lamaran tercatat.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Total {allApps.length} lamaran tercatat.
+          </p>
         </Card>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <h3 className="mb-4 text-base font-bold text-foreground">Penempatan & Lamaran per Jurusan</h3>
+          <h3 className="mb-4 text-base font-bold text-foreground">
+            Penempatan & Lamaran per Jurusan
+          </h3>
           {majorChartData.length === 0 ? (
             <Empty text="Belum ada data jurusan siswa." />
           ) : (
@@ -795,9 +911,19 @@ export function GuruStats() {
                 <BarChart data={majorChartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                   <XAxis dataKey="jurusan" tick={{ fontSize: 11 }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                  <Tooltip />
+                  <Tooltip
+                    labelFormatter={(_label, payload) =>
+                      (payload?.[0]?.payload as { fullJurusan?: string } | undefined)
+                        ?.fullJurusan ?? String(_label)
+                    }
+                  />
                   <Bar dataKey="siswa" name="Total siswa" fill="#94a3b8" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="diterima" name="Diterima kerja" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                  <Bar
+                    dataKey="diterima"
+                    name="Diterima kerja"
+                    fill="#4f46e5"
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -822,7 +948,10 @@ export function GuruStats() {
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                    <div
+                      className="h-full bg-primary transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                 </div>
               );
@@ -835,7 +964,8 @@ export function GuruStats() {
 }
 
 export function GuruProfile() {
-  const { user, updateProfile, registrationCode, updateRegistrationCode, changePassword } = useStore();
+  const { user, updateProfile, registrationCode, updateRegistrationCode, changePassword } =
+    useStore();
   const [f, setF] = useState({
     name: user?.name ?? "",
     nip: user?.nip ?? "",
@@ -954,21 +1084,32 @@ export function GuruProfile() {
             <h2 className="text-base font-bold text-foreground">Kode Akses Pendaftaran Siswa</h2>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Bagikan kode ini khusus kepada siswa & alumni {SCHOOL_NAME} agar hanya warga sekolah yang dapat mendaftar.
+            Bagikan kode ini khusus kepada siswa & alumni {SCHOOL_NAME} agar hanya warga sekolah
+            yang dapat mendaftar.
           </p>
 
           <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold text-muted-foreground">Kode aktif saat ini</p>
-              <p className="font-mono text-lg font-extrabold tracking-widest text-primary">{registrationCode}</p>
+              <p className="font-mono text-lg font-extrabold tracking-widest text-primary">
+                {registrationCode || "Belum diatur"}
+              </p>
             </div>
             <Btn
               type="button"
               size="sm"
               variant="outline"
+              disabled={!registrationCode}
               onClick={() => {
-                navigator.clipboard?.writeText(registrationCode).catch(() => {});
-                toast.success("Kode akses disalin");
+                if (!registrationCode) return;
+                if (!navigator.clipboard) {
+                  toast.error("Browser tidak mendukung salin otomatis");
+                  return;
+                }
+                void navigator.clipboard
+                  .writeText(registrationCode)
+                  .then(() => toast.success("Kode akses disalin"))
+                  .catch(() => toast.error("Gagal menyalin kode akses"));
               }}
             >
               <Copy className="h-4 w-4" /> Salin

@@ -17,7 +17,9 @@ function LoadingView({ label }: { label?: string | undefined }) {
     <div className="flex min-h-screen items-center justify-center bg-background font-sans">
       <div className="flex flex-col items-center gap-3">
         <div className="h-9 w-9 animate-spin rounded-full border-4 border-primary/25 border-t-primary" />
-        <p className="text-sm font-semibold text-muted-foreground">{label ?? `Memuat ${SITE_CONFIG.name}…`}</p>
+        <p className="text-sm font-semibold text-muted-foreground">
+          {label ?? `Memuat ${SITE_CONFIG.name}…`}
+        </p>
       </div>
     </div>
   );

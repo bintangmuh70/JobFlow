@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Btn, Card, Field, Input, Header, Menu, Modal, Select, Sheet, statusDot } from "./ui";
+import { Btn, Card, Field, Input, Header, Menu, Modal, Select, Sheet } from "./ui";
 import { useStore } from "./store";
 import {
   STATUSES,
@@ -26,6 +26,7 @@ import {
   fmtDateTime,
   fmtRp,
   fmtSize,
+  statusDot,
   type Status,
   type ScheduleType,
   type Remind,
@@ -36,12 +37,22 @@ import { SITE_CONFIG } from "@/lib/constants";
 
 const MAX = 5 * 1024 * 1024;
 
-function Info({ icon: Icon, label, children }: { icon: typeof MapPin; label: string; children: React.ReactNode }) {
+function Info({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: typeof MapPin;
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex items-start gap-3 py-2">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
       <span className="w-[112px] shrink-0 text-sm text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 break-words text-sm font-semibold text-foreground">{children}</span>
+      <span className="min-w-0 flex-1 break-words text-sm font-semibold text-foreground">
+        {children}
+      </span>
     </div>
   );
 }
@@ -90,7 +101,11 @@ export function DetailScreen({ id }: { id: string }) {
     const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
     const [h = 0, mi = 0] = time.split(":").map(Number);
     setSavingSchedule(true);
-    const ok = await addSchedule(a.id, { type, at: new Date(y, m - 1, d, h || 0, mi || 0), remind });
+    const ok = await addSchedule(a.id, {
+      type,
+      at: new Date(y, m - 1, d, h || 0, mi || 0),
+      remind,
+    });
     setSavingSchedule(false);
     if (!ok) return;
     toast.success("Jadwal disimpan");
@@ -104,15 +119,15 @@ export function DetailScreen({ id }: { id: string }) {
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       return setCvErr("Format berkas harus PDF");
     }
-    if (file.size > MAX) {
-      return setCvErr("Ukuran berkas maksimal 5 MB");
+    if (file.size === 0 || file.size > MAX) {
+      return setCvErr("Ukuran berkas harus antara 1 byte hingga 5 MB");
     }
 
     setUploading(true);
     try {
       const uploaded = await uploadCv(file);
-      await update(a.id, { cv: uploaded });
-      toast.success("CV berhasil diunggah ke penyimpanan cloud");
+      const ok = await update(a.id, { cv: uploaded });
+      if (ok) toast.success("CV berhasil diunggah dan dilampirkan");
     } catch (err) {
       setCvErr((err as Error).message);
     } finally {
@@ -231,7 +246,9 @@ export function DetailScreen({ id }: { id: string }) {
             ) : (
               <p className="mt-2 text-sm text-muted-foreground">Tautan lowongan belum diisi</p>
             )}
-            <p className="mt-3 text-xs text-muted-foreground">Terakhir diperbarui: {fmtDate(a.lastUpdated)}</p>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Terakhir diperbarui: {fmtDate(a.lastUpdated)}
+            </p>
           </Card>
 
           <Card>
@@ -240,7 +257,10 @@ export function DetailScreen({ id }: { id: string }) {
               {a.history.map((h, i) => (
                 <li key={i} className="relative">
                   <span
-                    className={cn("absolute -left-[27px] top-1 h-3 w-3 rounded-full ring-4 ring-card", statusDot(h.status))}
+                    className={cn(
+                      "absolute -left-[27px] top-1 h-3 w-3 rounded-full ring-4 ring-card",
+                      statusDot(h.status),
+                    )}
                   />
                   <p className="text-sm text-foreground">
                     <span className="font-bold">{STATUS_LABEL[h.status]}</span> · {fmtDate(h.date)}
@@ -254,7 +274,11 @@ export function DetailScreen({ id }: { id: string }) {
         <div className="space-y-4 lg:space-y-5">
           <Card>
             <h2 className="mb-3 font-bold text-foreground">Jadwal tes/wawancara</h2>
-            <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="Tipe jadwal">
+            <div
+              className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
+              role="radiogroup"
+              aria-label="Tipe jadwal"
+            >
               {(["Tes", "Wawancara", "Tenggat"] as ScheduleType[]).map((t) => (
                 <button
                   key={t}
@@ -287,13 +311,23 @@ export function DetailScreen({ id }: { id: string }) {
                 />
               </Field>
             </div>
-            <Btn className="mt-3 w-full" disabled={!date || savingSchedule} onClick={() => void saveSchedule()}>
+            <Btn
+              className="mt-3 w-full"
+              disabled={!date || savingSchedule}
+              onClick={() => void saveSchedule()}
+            >
               {savingSchedule ? "Menyimpan…" : "Simpan jadwal"}
             </Btn>
-            {!date && <p className="mt-1.5 text-center text-xs text-muted-foreground">Isi tanggal untuk mengaktifkan tombol</p>}
+            {!date && (
+              <p className="mt-1.5 text-center text-xs text-muted-foreground">
+                Isi tanggal untuk mengaktifkan tombol
+              </p>
+            )}
 
             <div className="mt-4 space-y-2">
-              {scheduled.length === 0 && <p className="text-sm text-muted-foreground">Belum ada jadwal tersimpan.</p>}
+              {scheduled.length === 0 && (
+                <p className="text-sm text-muted-foreground">Belum ada jadwal tersimpan.</p>
+              )}
               {scheduled.map((s) => (
                 <div key={s.id} className="rounded-xl border border-border p-3">
                   <div className="flex items-center gap-3">
@@ -324,7 +358,7 @@ export function DetailScreen({ id }: { id: string }) {
                     <a
                       href={buildGoogleCalendarUrl(a, s)}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary-soft/80"
                     >
                       <Calendar className="h-3.5 w-3.5" /> Google Calendar
@@ -347,7 +381,9 @@ export function DetailScreen({ id }: { id: string }) {
 
           <Card>
             <h2 className="mb-1 font-bold text-foreground">Lampiran CV</h2>
-            <p className="mb-3 text-xs text-muted-foreground">Hanya PDF, maks. 5 MB · Tersimpan privat</p>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Hanya PDF, maks. 5 MB · Tersimpan privat
+            </p>
             <input
               ref={fileRef}
               type="file"
@@ -361,7 +397,9 @@ export function DetailScreen({ id }: { id: string }) {
             {uploading ? (
               <div className="flex items-center gap-3 rounded-xl bg-muted p-4">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                <p className="text-sm font-semibold text-foreground">Mengunggah PDF ke Supabase Storage…</p>
+                <p className="text-sm font-semibold text-foreground">
+                  Mengunggah PDF ke Supabase Storage…
+                </p>
               </div>
             ) : a.cv ? (
               <div>
@@ -386,8 +424,9 @@ export function DetailScreen({ id }: { id: string }) {
                     variant="ghost"
                     className="border-2 border-destructive text-danger-foreground hover:bg-danger-soft"
                     onClick={() => {
-                      void update(a.id, { cv: undefined });
-                      toast("Lampiran CV dilepas");
+                      void update(a.id, { cv: undefined }).then((ok) => {
+                        if (ok) toast("Lampiran CV dilepas");
+                      });
                     }}
                   >
                     Hapus
@@ -410,7 +449,10 @@ export function DetailScreen({ id }: { id: string }) {
               </div>
             )}
             {cvErr && (
-              <p role="alert" className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-danger-foreground">
+              <p
+                role="alert"
+                className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-danger-foreground"
+              >
                 <AlertCircle className="h-4 w-4" /> {cvErr}
               </p>
             )}
@@ -476,19 +518,29 @@ export function DetailScreen({ id }: { id: string }) {
         <div className="space-y-2">
           {cvs.length === 0 && (
             <div className="rounded-xl border-2 border-dashed border-input p-4 text-center text-sm font-medium text-muted-foreground">
-              Belum ada CV tersimpan. Unggah PDF pertamamu, nanti bisa dipakai lagi untuk lamaran lain.
+              Belum ada CV tersimpan. Unggah PDF pertamamu, nanti bisa dipakai lagi untuk lamaran
+              lain.
             </div>
           )}
           {cvs.map((c) => (
             <button
               key={c.id ?? c.name}
               onClick={() => {
-                void update(a.id, { cv: c });
                 setPickCv(false);
                 setCvErr("");
-                toast.success(`${c.name} dilampirkan`);
+                void update(a.id, { cv: c }).then((ok) => {
+                  if (ok) toast.success(`${c.name} dilampirkan`);
+                });
               }}
-              aria-current={a.cv?.id && c.id ? (a.cv.id === c.id ? "true" : undefined) : a.cv?.name === c.name ? "true" : undefined}
+              aria-current={
+                a.cv?.id && c.id
+                  ? a.cv.id === c.id
+                    ? "true"
+                    : undefined
+                  : a.cv?.name === c.name
+                    ? "true"
+                    : undefined
+              }
               className={cn(
                 "flex w-full items-center gap-3 rounded-xl border-2 p-3 text-left hover:border-primary",
                 (a.cv?.id && c.id ? a.cv.id === c.id : a.cv?.name === c.name)
@@ -544,7 +596,7 @@ export function DetailScreen({ id }: { id: string }) {
             <a
               href={previewUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               download={a.cv?.name}
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
@@ -552,7 +604,9 @@ export function DetailScreen({ id }: { id: string }) {
             </a>
           </div>
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">Tidak dapat memuat pratinjau berkas.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Tidak dapat memuat pratinjau berkas.
+          </p>
         )}
       </Sheet>
     </div>

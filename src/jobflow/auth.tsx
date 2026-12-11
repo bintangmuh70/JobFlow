@@ -100,7 +100,9 @@ function AuthLayout({ children }: { children: ReactNode }) {
               <Briefcase className="h-6 w-6" strokeWidth={2.4} />
             </span>
             <div>
-              <span className="block text-xl font-extrabold leading-none tracking-tight">{SITE_CONFIG.name}</span>
+              <span className="block text-xl font-extrabold leading-none tracking-tight">
+                {SITE_CONFIG.name}
+              </span>
               <span className="mt-1 block text-xs font-semibold text-primary-foreground/80">
                 BKK {SCHOOL_NAME}
               </span>
@@ -117,8 +119,8 @@ function AuthLayout({ children }: { children: ReactNode }) {
             Portal Karier & Pelacak Lamaran Kerja {SCHOOL_NAME}.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-primary-foreground/85 sm:text-[15px]">
-            Digunakan khusus bagi siswa tingkat akhir, alumni, dan Guru BK {SCHOOL_NAME} untuk mencatat proses seleksi
-            kerja secara rapi dan terpantau.
+            Digunakan khusus bagi siswa tingkat akhir, alumni, dan Guru BK {SCHOOL_NAME} untuk
+            mencatat proses seleksi kerja secara rapi dan terpantau.
           </p>
 
           <div className="mt-7 hidden space-y-3 lg:block">
@@ -132,7 +134,9 @@ function AuthLayout({ children }: { children: ReactNode }) {
                 </span>
                 <div>
                   <p className="text-sm font-bold leading-snug">{h.title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-primary-foreground/80">{h.desc}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-primary-foreground/80">
+                    {h.desc}
+                  </p>
                 </div>
               </div>
             ))}
@@ -178,12 +182,14 @@ export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !pw) return setErr({ form: "Surel dan kata sandi wajib diisi" });
-    if (!EMAIL_RE.test(email)) return setErr({ email: "Format surel tidak valid (contoh: nama@email.com)" });
+    const cleanedEmail = email.trim();
+    if (!cleanedEmail || !pw) return setErr({ form: "Surel dan kata sandi wajib diisi" });
+    if (!EMAIL_RE.test(cleanedEmail))
+      return setErr({ email: "Format surel tidak valid (contoh: nama@email.com)" });
 
     setSubmitting(true);
     setErr({});
-    const error = await login(email, pw, role);
+    const error = await login(cleanedEmail, pw, role);
     setSubmitting(false);
 
     if (error) return setErr({ form: error });
@@ -192,12 +198,13 @@ export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
 
   const handleReset = async () => {
     setResetErr("");
-    if (!EMAIL_RE.test(resetEmail)) {
+    const cleaned = resetEmail.trim();
+    if (!EMAIL_RE.test(cleaned)) {
       setResetErr("Masukkan alamat surel yang valid");
       return;
     }
     setResetBusy(true);
-    const error = await forgotPassword(resetEmail);
+    const error = await forgotPassword(cleaned);
     setResetBusy(false);
     if (error) {
       setResetErr(error);
@@ -214,12 +221,18 @@ export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
         <div className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">
           <Building2 className="h-3.5 w-3.5" /> {SCHOOL_NAME}
         </div>
-        <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-foreground">Masuk ke Akun</h2>
+        <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-foreground">
+          Masuk ke Akun
+        </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Akses eksklusif warga {SCHOOL_NAME}. Pilih peranmu untuk melanjutkan.
         </p>
 
-        <div role="radiogroup" aria-label="Peran" className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        <div
+          role="radiogroup"
+          aria-label="Peran"
+          className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+        >
           {ROLES.map((r) => (
             <button
               key={r.value}
@@ -232,7 +245,9 @@ export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
               }}
               className={cn(
                 "inline-flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all",
-                role === r.value ? "bg-card text-primary shadow-card" : "text-foreground hover:bg-card/60",
+                role === r.value
+                  ? "bg-card text-primary shadow-card"
+                  : "text-foreground hover:bg-card/60",
               )}
             >
               <r.icon className="h-4 w-4" /> {r.label}
@@ -303,8 +318,8 @@ export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
           </p>
         ) : (
           <p className="mt-5 flex items-start gap-2 rounded-xl bg-info-soft px-3.5 py-2.5 text-xs leading-relaxed text-info-foreground">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> Akun Guru BK dikelola langsung oleh admin BKK{" "}
-            {SCHOOL_NAME} dan tidak dibuka untuk pendaftaran mandiri.
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> Akun Guru BK dikelola langsung oleh
+            admin BKK {SCHOOL_NAME} dan tidak dibuka untuk pendaftaran mandiri.
           </p>
         )}
       </div>
@@ -365,14 +380,16 @@ export function Register() {
   const [err, setErr] = useState<Partial<RegForm & { form: string }>>({});
   const [submitting, setSubmitting] = useState(false);
   const [needsConfirmEmail, setNeedsConfirmEmail] = useState<string | null>(null);
-  const set = (k: keyof RegForm) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const set = (k: keyof RegForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF({ ...f, [k]: e.target.value });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const er: Partial<RegForm> = {};
+    const cleanedEmail = f.email.trim();
     if (!f.name.trim()) er.name = "Nama lengkap wajib diisi";
-    if (!f.email) er.email = "Surel wajib diisi";
-    else if (!EMAIL_RE.test(f.email)) er.email = "Format surel tidak valid";
+    if (!cleanedEmail) er.email = "Surel wajib diisi";
+    else if (!EMAIL_RE.test(cleanedEmail)) er.email = "Format surel tidak valid";
     if (!f.major) er.major = "Jurusan wajib dipilih";
     if (!f.registrationCode.trim()) er.registrationCode = "Kode akses SMKN 53 wajib diisi";
     if (!f.pw) er.pw = "Kata sandi wajib diisi";
@@ -417,10 +434,13 @@ export function Register() {
           <h2 className="mt-4 text-2xl font-extrabold text-foreground">Verifikasi surelmu</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Kami telah mengirimkan tautan konfirmasi ke{" "}
-            <span className="font-bold text-foreground">{needsConfirmEmail}</span>. Klik tautan tersebut, lalu masuk ke
-            akunmu.
+            <span className="font-bold text-foreground">{needsConfirmEmail}</span>. Klik tautan
+            tersebut, lalu masuk ke akunmu.
           </p>
-          <Btn className="mt-6 w-full" onClick={() => replace({ name: "login", email: needsConfirmEmail })}>
+          <Btn
+            className="mt-6 w-full"
+            onClick={() => replace({ name: "login", email: needsConfirmEmail })}
+          >
             Kembali ke halaman masuk
           </Btn>
         </div>
@@ -441,12 +461,18 @@ export function Register() {
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">
           <GraduationCap className="h-3.5 w-3.5" /> Khusus Siswa & Alumni {SCHOOL_NAME}
         </span>
-        <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-foreground">Buat Akun Siswa</h2>
+        <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-foreground">
+          Buat Akun Siswa
+        </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Sekolah terkunci otomatis untuk <strong>{SCHOOL_NAME}</strong>.
         </p>
 
-        <form onSubmit={submit} noValidate className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 sm:grid-cols-2">
+        <form
+          onSubmit={submit}
+          noValidate
+          className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3.5 sm:grid-cols-2"
+        >
           {err.form && (
             <div
               role="alert"
@@ -588,10 +614,20 @@ export function RecoveryModal() {
       <div className="space-y-3">
         {err && <p className="text-sm font-semibold text-danger-foreground">{err}</p>}
         <Field label="Kata sandi baru">
-          <PasswordInput value={pw} onChange={setPw} placeholder="Minimal 8 karakter" autoComplete="new-password" />
+          <PasswordInput
+            value={pw}
+            onChange={setPw}
+            placeholder="Minimal 8 karakter"
+            autoComplete="new-password"
+          />
         </Field>
         <Field label="Ulangi kata sandi">
-          <PasswordInput value={pw2} onChange={setPw2} placeholder="Ulangi kata sandi baru" autoComplete="new-password" />
+          <PasswordInput
+            value={pw2}
+            onChange={setPw2}
+            placeholder="Ulangi kata sandi baru"
+            autoComplete="new-password"
+          />
         </Field>
       </div>
     </Modal>

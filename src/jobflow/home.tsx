@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Btn, Card, Header, Modal, Sheet, StatusBadge, SectionTitle, Empty } from "./ui";
 import { useStore } from "./store";
-import { businessDaysBetween, fmtDate, fmtDateTime, fmtCountdown, COMPANY_PROFILE } from "./data";
+import { businessDaysBetween, fmtDate, fmtDateTime, fmtCountdown } from "./data";
 import { SCHOOL_NAME, SITE_CONFIG } from "@/lib/constants";
 
 const CHECKLIST = [
@@ -30,8 +30,18 @@ const CHECKLIST = [
 ];
 
 export function HomeScreen() {
-  const { apps, user, logout, update, go, now, checklists, toggleChecklist, guidanceNotes, setProfileSheetOpen } =
-    useStore();
+  const {
+    apps,
+    user,
+    logout,
+    update,
+    go,
+    now,
+    checklists,
+    toggleChecklist,
+    guidanceNotes,
+    setProfileSheetOpen,
+  } = useStore();
   const name = user?.name ?? "Siswa";
   const first = name.split(" ")[0];
   const [confirmOut, setConfirmOut] = useState(false);
@@ -47,15 +57,37 @@ export function HomeScreen() {
   const draftApp = apps.find((a) => a.id === draftFor);
 
   // 4 Quick Stats untuk tampilan Dashboard Beranda
-  const inProcess = apps.filter((a) => ["applied", "screening", "interview", "offer"].includes(a.status)).length;
+  const inProcess = apps.filter((a) =>
+    ["applied", "screening", "interview", "offer"].includes(a.status),
+  ).length;
   const upcomingSchedules = apps.flatMap((a) => a.schedules).filter((s) => s.at > now).length;
   const acceptedCount = apps.filter((a) => a.status === "accepted").length;
 
   const quickStats = [
-    { label: "Total lamaran", value: apps.length, icon: Briefcase, tone: "bg-primary-soft text-primary" },
-    { label: "Sedang diproses", value: inProcess, icon: Hourglass, tone: "bg-info-soft text-info-foreground" },
-    { label: "Jadwal mendatang", value: upcomingSchedules, icon: CalendarClock, tone: "bg-warning-soft text-warning-foreground" },
-    { label: "Diterima kerja", value: acceptedCount, icon: Trophy, tone: "bg-success-soft text-success-foreground" },
+    {
+      label: "Total lamaran",
+      value: apps.length,
+      icon: Briefcase,
+      tone: "bg-primary-soft text-primary",
+    },
+    {
+      label: "Sedang diproses",
+      value: inProcess,
+      icon: Hourglass,
+      tone: "bg-info-soft text-info-foreground",
+    },
+    {
+      label: "Jadwal mendatang",
+      value: upcomingSchedules,
+      icon: CalendarClock,
+      tone: "bg-warning-soft text-warning-foreground",
+    },
+    {
+      label: "Diterima kerja",
+      value: acceptedCount,
+      icon: Trophy,
+      tone: "bg-success-soft text-success-foreground",
+    },
   ];
 
   const markFollowed = async (id: string) => {
@@ -103,15 +135,22 @@ export function HomeScreen() {
 
       <div className="space-y-6 px-5 pt-5 md:px-8 md:pt-7">
         {/* Quick Stats KPI Bar */}
-        <section aria-label="Ringkasan lamaran" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <section
+          aria-label="Ringkasan lamaran"
+          className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
+        >
           {quickStats.map((st) => (
             <Card key={st.label} className="flex items-center gap-3.5 p-4">
-              <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl", st.tone)}>
+              <span
+                className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl", st.tone)}
+              >
                 <st.icon className="h-5 w-5" />
               </span>
               <div className="min-w-0">
                 <p className="text-2xl font-extrabold leading-none text-foreground">{st.value}</p>
-                <p className="mt-1 truncate text-xs font-medium text-muted-foreground">{st.label}</p>
+                <p className="mt-1 truncate text-xs font-medium text-muted-foreground">
+                  {st.label}
+                </p>
               </div>
             </Card>
           ))}
@@ -124,12 +163,17 @@ export function HomeScreen() {
                 <SectionTitle>Catatan dari Guru BK</SectionTitle>
                 <div className="space-y-2.5">
                   {guidanceNotes.slice(0, 3).map((n) => (
-                    <Card key={n.id} className="border-l-[6px] border-l-info-foreground bg-info-soft/40">
+                    <Card
+                      key={n.id}
+                      className="border-l-[6px] border-l-info-foreground bg-info-soft/40"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-info-foreground">
                           <MessageSquareText className="h-3.5 w-3.5" /> {n.guruName}
                         </span>
-                        <span className="text-xs text-muted-foreground">{fmtDate(n.createdAt)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {fmtDate(n.createdAt)}
+                        </span>
                       </div>
                       <p className="mt-2 whitespace-pre-line text-sm text-foreground">{n.note}</p>
                     </Card>
@@ -186,7 +230,6 @@ export function HomeScreen() {
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {a.companyNotes ??
-                            COMPANY_PROFILE[a.id] ??
                             `Pelajari visi, produk utama, dan budaya kerja ${a.company} sebelum wawancara berlangsung.`}
                         </p>
                       </div>
@@ -202,7 +245,10 @@ export function HomeScreen() {
                         aria-valuenow={done}
                         aria-valuemax={5}
                       >
-                        <div className="h-full bg-primary transition-all" style={{ width: `${(done / 5) * 100}%` }} />
+                        <div
+                          className="h-full bg-primary transition-all"
+                          style={{ width: `${(done / 5) * 100}%` }}
+                        />
                       </div>
                       <ul className="mt-2 space-y-1">
                         {CHECKLIST.map((item, i) => (
@@ -242,7 +288,10 @@ export function HomeScreen() {
           <section className="lg:sticky lg:top-6">
             <SectionTitle
               right={
-                <button onClick={() => go({ name: "kanban" })} className="text-sm font-bold text-primary hover:underline">
+                <button
+                  onClick={() => go({ name: "kanban" })}
+                  className="text-sm font-bold text-primary hover:underline"
+                >
                   Lihat semua
                 </button>
               }
@@ -260,7 +309,7 @@ export function HomeScreen() {
                     className="flex items-center gap-3 p-3.5 hover:border-primary"
                   >
                     <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-base font-extrabold text-primary">
-                      {a.company[0]}
+                      {(a.company.trim()[0] ?? "?").toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold text-foreground">{a.company}</p>
@@ -270,7 +319,9 @@ export function HomeScreen() {
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </Card>
                 ))}
-              {apps.length === 0 && <Empty text="Belum ada lamaran. Mulai catat lamaran pertamamu!" />}
+              {apps.length === 0 && (
+                <Empty text="Belum ada lamaran. Mulai catat lamaran pertamamu!" />
+              )}
             </div>
           </section>
         </div>
@@ -289,8 +340,7 @@ export function HomeScreen() {
               variant="danger"
               onClick={() => {
                 setConfirmOut(false);
-                void logout();
-                toast("Anda telah keluar");
+                void logout().then(() => toast("Anda telah keluar"));
               }}
             >
               Keluar
@@ -305,11 +355,17 @@ export function HomeScreen() {
         {draftApp && (
           <div className="space-y-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Subjek</p>
-              <p className="mt-1 rounded-xl bg-muted p-3 text-sm font-semibold text-foreground">{draftSubject}</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Subjek
+              </p>
+              <p className="mt-1 rounded-xl bg-muted p-3 text-sm font-semibold text-foreground">
+                {draftSubject}
+              </p>
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Isi surel</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Isi surel
+              </p>
               <p className="mt-1 whitespace-pre-line rounded-xl bg-muted p-3 text-sm leading-relaxed text-foreground">
                 {draftText}
               </p>
@@ -318,8 +374,15 @@ export function HomeScreen() {
               <Btn
                 variant="outline"
                 onClick={() => {
-                  navigator.clipboard?.writeText(`Subjek: ${draftSubject}\n\n${draftText}`).catch(() => {});
-                  toast.success("Draf disalin");
+                  const text = `Subjek: ${draftSubject}\n\n${draftText}`;
+                  if (!navigator.clipboard) {
+                    toast.error("Browser tidak mendukung salin otomatis");
+                    return;
+                  }
+                  void navigator.clipboard
+                    .writeText(text)
+                    .then(() => toast.success("Draf disalin"))
+                    .catch(() => toast.error("Gagal menyalin draf ke papan klip"));
                 }}
               >
                 <Copy className="h-4 w-4" /> Salin draf

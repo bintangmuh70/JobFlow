@@ -49,9 +49,7 @@ describe("Technical SEO & Asset Configuration", () => {
   it("generates valid Schema.org JSON-LD structured data", () => {
     const jsonLd = getSiteJsonLd();
     expect(Array.isArray(jsonLd)).toBe(true);
-    expect(jsonLd.some((item) => item["@type"] === "WebApplication")).toBe(
-      true,
-    );
+    expect(jsonLd.some((item) => item["@type"] === "WebApplication")).toBe(true);
     expect(jsonLd.some((item) => item["@type"] === "Organization")).toBe(true);
   });
 });

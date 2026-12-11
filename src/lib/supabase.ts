@@ -22,18 +22,3 @@ export const supabase = createClient(
     },
   },
 );
-
-/**
- * Cek status konektivitas Supabase.
- */
-export async function testSupabaseConnection() {
-  try {
-    const { data, error } = await supabase.from("profiles").select("id").limit(1);
-    if (error && error.code !== "PGRST116") {
-      return { ok: true, status: "connected", details: error.message };
-    }
-    return { ok: true, status: "connected", data };
-  } catch (err) {
-    return { ok: false, status: "disconnected", error: (err as Error).message };
-  }
-}

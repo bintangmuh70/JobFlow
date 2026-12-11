@@ -69,7 +69,9 @@ export default {
               status: "healthy",
               service: "JobFlow Backend API Engine",
               serverTime: new Date().toISOString(),
-              environment: (typeof process !== "undefined" && process.env && process.env["NODE_ENV"]) || "production",
+              environment:
+                (typeof process !== "undefined" && process.env && process.env["NODE_ENV"]) ||
+                "production",
             }),
             {
               status: 200,

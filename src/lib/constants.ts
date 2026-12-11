@@ -4,7 +4,8 @@
  */
 
 const getBaseUrl = (): string => {
-  const envUrl = (import.meta as unknown as { env?: { VITE_SITE_URL?: string } }).env?.VITE_SITE_URL;
+  const envUrl = (import.meta as unknown as { env?: { VITE_SITE_URL?: string } }).env
+    ?.VITE_SITE_URL;
   if (envUrl) {
     return envUrl.replace(/\/+$/, "");
   }
@@ -89,14 +90,6 @@ export const SITE_CONFIG = {
 export function getAbsoluteUrl(path = "/"): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   return `${SITE_CONFIG.domain}${cleanPath}`;
-}
-
-/**
- * Menghasilkan direct WhatsApp link dengan pesan kustom opsional.
- */
-export function getWhatsAppLink(customMessage?: string): string {
-  if (!customMessage) return SITE_CONFIG.contact.whatsappUrl;
-  return `https://wa.me/${SITE_CONFIG.contact.whatsappClean}?text=${encodeURIComponent(customMessage)}`;
 }
 
 /**

@@ -85,16 +85,27 @@ export function downloadScheduleIcs(app: Application, schedule: Schedule): void 
 /**
  * Mengunduh data tabel sebagai CSV dengan UTF-8 BOM (langsung rapi dibuka di Microsoft Excel).
  */
-export function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]): void {
+export function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][],
+): void {
   const escapeCell = (v: string | number | null | undefined): string => {
-    const s = v === null || v === undefined ? "" : String(v);
+    let s = v === null || v === undefined ? "" : String(v);
+    // Cegah CSV Formula Injection (CWE-1236) saat dibuka di Microsoft Excel / Sheets
+    if (/^[=+\-@\t\r]/.test(s)) {
+      s = `'${s}`;
+    }
     if (/[",\r\n]/.test(s)) {
       return `"${s.replace(/"/g, '""')}"`;
     }
     return s;
   };
 
-  const lines = [headers.map(escapeCell).join(","), ...rows.map((r) => r.map(escapeCell).join(","))];
+  const lines = [
+    headers.map(escapeCell).join(","),
+    ...rows.map((r) => r.map(escapeCell).join(",")),
+  ];
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

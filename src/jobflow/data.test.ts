@@ -22,7 +22,8 @@ describe("JobFlow rules", () => {
 import { filterApps, EMPTY_FILTER, activeFilterCount } from "./data";
 describe("Kanban search & filter", () => {
   const apps = seed(new Date(2026, 9, 29, 12));
-  const ids = (f: Partial<typeof EMPTY_FILTER>) => filterApps(apps, { ...EMPTY_FILTER, ...f }).map((a) => a.id);
+  const ids = (f: Partial<typeof EMPTY_FILTER>) =>
+    filterApps(apps, { ...EMPTY_FILTER, ...f }).map((a) => a.id);
   it("search matches company or position, case-insensitive", () => {
     expect(ids({ q: "  goJEK " })).toEqual(["gojek"]);
     expect(ids({ q: "trainee" })).toEqual(["unilever", "bca"]);
@@ -41,10 +42,25 @@ describe("Kanban search & filter", () => {
   });
 });
 
-import { STATUSES, STATUS_LABEL, authenticate, SEED_ACCOUNTS, placementStats, seedClassmates, furthestStage } from "./data";
+import {
+  STATUSES,
+  STATUS_LABEL,
+  authenticate,
+  SEED_ACCOUNTS,
+  placementStats,
+  seedClassmates,
+  furthestStage,
+} from "./data";
 describe("Roles, statuses and placement", () => {
   it("six Kanban statuses in order", () => {
-    expect(STATUSES.map((s) => STATUS_LABEL[s])).toEqual(["Applied", "Screening", "Interview", "Offering", "Diterima", "Ditolak"]);
+    expect(STATUSES.map((s) => STATUS_LABEL[s])).toEqual([
+      "Applied",
+      "Screening",
+      "Interview",
+      "Offering",
+      "Diterima",
+      "Ditolak",
+    ]);
   });
   it("demo logins only work with the matching role", () => {
     expect(authenticate(SEED_ACCOUNTS, "rahima@email.com", "rahima123", "siswa").ok).toBe(true);
@@ -59,7 +75,10 @@ describe("Roles, statuses and placement", () => {
   it("placement stats count students by furthest stage", () => {
     const now = new Date(2026, 9, 29, 12);
     const apps = [...seed(now), ...seedClassmates(now)];
-    const ps = placementStats(SEED_ACCOUNTS.filter((a) => a.role === "siswa"), apps);
+    const ps = placementStats(
+      SEED_ACCOUNTS.filter((a) => a.role === "siswa"),
+      apps,
+    );
     expect([ps.students, ps.placed, ps.stageCount.none]).toEqual([7, 2, 1]);
     expect(furthestStage([])).toBe("none");
   });

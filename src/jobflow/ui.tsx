@@ -28,10 +28,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { STATUS_LABEL, fmtSize, type Cv, type Status } from "./data";
+import { STATUS_DOT, STATUS_LABEL, fmtSize, type Cv, type Status } from "./data";
 import { useStore } from "./store";
 import { getCvSignedUrl } from "./api";
-import { SCHOOL_NAME, SCHOOL_SHORT_NAME, SITE_CONFIG, SMKN53_MAJORS, STUDENT_STATUSES } from "@/lib/constants";
+import {
+  SCHOOL_NAME,
+  SCHOOL_SHORT_NAME,
+  SITE_CONFIG,
+  SMKN53_MAJORS,
+  STUDENT_STATUSES,
+} from "@/lib/constants";
 
 type BtnVariant = "primary" | "outline" | "danger" | "ghost" | "soft" | "warning";
 export function Btn({
@@ -49,7 +55,8 @@ export function Btn({
     danger: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
     ghost: "text-primary hover:bg-primary-soft",
     soft: "bg-primary-soft text-secondary-foreground hover:bg-primary-soft/70",
-    warning: "border-2 border-warning-foreground bg-card text-warning-foreground hover:bg-warning-soft",
+    warning:
+      "border-2 border-warning-foreground bg-card text-warning-foreground hover:bg-warning-soft",
   };
   return (
     <button
@@ -80,18 +87,24 @@ export function Field({
       <span className="mb-1.5 block text-sm font-semibold text-foreground">{label}</span>
       {children}
       {hint && !error && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}
-      {error && <span className="mt-1 block text-sm font-medium text-danger-foreground">{error}</span>}
+      {error && (
+        <span className="mt-1 block text-sm font-medium text-danger-foreground">{error}</span>
+      )}
     </label>
   );
 }
 
-export const inputCls = (err?: boolean) =>
+const inputCls = (err?: boolean) =>
   cn(
     "h-12 w-full rounded-xl border bg-card px-3.5 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25 disabled:bg-muted disabled:text-muted-foreground",
     err ? "border-destructive" : "border-input",
   );
 
-export function Input({ err, className, ...p }: InputHTMLAttributes<HTMLInputElement> & { err?: boolean | undefined }) {
+export function Input({
+  err,
+  className,
+  ...p
+}: InputHTMLAttributes<HTMLInputElement> & { err?: boolean | undefined }) {
   return <input {...p} className={cn(inputCls(err), className)} />;
 }
 
@@ -113,7 +126,10 @@ export function Select({
       aria-label={ariaLabel}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(inputCls(err), "appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9")}
+      className={cn(
+        inputCls(err),
+        "appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9",
+      )}
       style={{
         backgroundImage:
           "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
@@ -151,15 +167,14 @@ export function Card({
   );
 }
 
-const STATUS_STYLE: Record<Status, { pill: string; dot: string; badgeDot?: string }> = {
-  applied: { pill: "bg-info-soft text-info-foreground", dot: "bg-info-foreground" },
-  screening: { pill: "bg-screening-soft text-screening-foreground", dot: "bg-screening" },
-  interview: { pill: "bg-warning-soft text-warning-foreground", dot: "bg-warning" },
-  offer: { pill: "bg-success-soft text-success-foreground", dot: "bg-success" },
-  accepted: { pill: "bg-accepted text-primary-foreground", dot: "bg-accepted", badgeDot: "bg-primary-foreground" },
-  rejected: { pill: "bg-danger-soft text-danger-foreground", dot: "bg-destructive" },
+const STATUS_STYLE: Record<Status, { pill: string; badgeDot?: string }> = {
+  applied: { pill: "bg-info-soft text-info-foreground" },
+  screening: { pill: "bg-screening-soft text-screening-foreground" },
+  interview: { pill: "bg-warning-soft text-warning-foreground" },
+  offer: { pill: "bg-success-soft text-success-foreground" },
+  accepted: { pill: "bg-accepted text-primary-foreground", badgeDot: "bg-primary-foreground" },
+  rejected: { pill: "bg-danger-soft text-danger-foreground" },
 };
-export const statusDot = (s: Status) => STATUS_STYLE[s].dot;
 export function StatusBadge({ status }: { status: Status }) {
   return (
     <span
@@ -168,7 +183,9 @@ export function StatusBadge({ status }: { status: Status }) {
         STATUS_STYLE[status].pill,
       )}
     >
-      <span className={cn("h-2 w-2 rounded-full", STATUS_STYLE[status].badgeDot ?? STATUS_STYLE[status].dot)} />
+      <span
+        className={cn("h-2 w-2 rounded-full", STATUS_STYLE[status].badgeDot ?? STATUS_DOT[status])}
+      />
       {STATUS_LABEL[status]}
     </span>
   );
@@ -208,7 +225,9 @@ export function Header({
         )}
         <div className="min-w-0 flex-1">
           {subtitle && big && (
-            <p className="text-sm font-medium text-primary-foreground/90 lg:text-muted-foreground">{subtitle}</p>
+            <p className="text-sm font-medium text-primary-foreground/90 lg:text-muted-foreground">
+              {subtitle}
+            </p>
           )}
           <h1
             className={cn(
@@ -254,7 +273,12 @@ export function BottomNav() {
                 active ? "text-primary" : "text-muted-foreground",
               )}
             >
-              <span className={cn("grid h-8 w-14 place-items-center rounded-full", active && "bg-primary-soft")}>
+              <span
+                className={cn(
+                  "grid h-8 w-14 place-items-center rounded-full",
+                  active && "bg-primary-soft",
+                )}
+              >
                 <it.icon className="h-5 w-5" />
               </span>
               {it.label}
@@ -281,6 +305,7 @@ function StudentProfileSheet() {
   const [pf, setPf] = useState({ name: "", major: "", studentStatus: "Kelas XII", phone: "" });
   const [savingProf, setSavingProf] = useState(false);
   const [uploadingCv, setUploadingCv] = useState(false);
+  const [confirmDelCv, setConfirmDelCv] = useState<Cv | null>(null);
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [savingPw, setSavingPw] = useState(false);
@@ -291,7 +316,9 @@ function StudentProfileSheet() {
       const validMajor =
         user.major && (SMKN53_MAJORS as readonly string[]).includes(user.major)
           ? user.major
-          : SMKN53_MAJORS[5];
+          : user.major
+            ? "Lainnya"
+            : SMKN53_MAJORS[5];
       setPf({
         name: user.name,
         major: validMajor,
@@ -364,7 +391,11 @@ function StudentProfileSheet() {
   };
 
   return (
-    <Sheet open={profileSheetOpen} onClose={() => setProfileSheetOpen(false)} title="Profil, Pustaka CV & Keamanan">
+    <Sheet
+      open={profileSheetOpen}
+      onClose={() => setProfileSheetOpen(false)}
+      title="Profil, Pustaka CV & Keamanan"
+    >
       <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
         {(
           [
@@ -379,7 +410,9 @@ function StudentProfileSheet() {
             onClick={() => setTab(k)}
             className={cn(
               "rounded-lg py-2 text-xs font-bold transition-colors",
-              tab === k ? "bg-card text-primary shadow-card" : "text-muted-foreground hover:text-foreground",
+              tab === k
+                ? "bg-card text-primary shadow-card"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {label}
@@ -393,7 +426,11 @@ function StudentProfileSheet() {
             <Building2 className="h-4 w-4 shrink-0" /> {SCHOOL_NAME} (Terkunci Eksklusif)
           </div>
           <Field label="Nama lengkap *">
-            <Input value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} placeholder="Nama lengkap" />
+            <Input
+              value={pf.name}
+              onChange={(e) => setPf({ ...pf, name: e.target.value })}
+              placeholder="Nama lengkap"
+            />
           </Field>
           <Field label="Jurusan">
             <Select
@@ -441,7 +478,8 @@ function StudentProfileSheet() {
           />
           {cvs.length === 0 ? (
             <div className="rounded-xl border-2 border-dashed border-input p-5 text-center text-sm text-muted-foreground">
-              Belum ada CV PDF tersimpan. Unggah CV kamu agar bisa dilampirkan cepat ke berbagai lamaran.
+              Belum ada CV PDF tersimpan. Unggah CV kamu agar bisa dilampirkan cepat ke berbagai
+              lamaran.
             </div>
           ) : (
             <div className="space-y-2">
@@ -468,7 +506,7 @@ function StudentProfileSheet() {
                   <button
                     type="button"
                     aria-label="Hapus CV"
-                    onClick={() => void deleteCv(c)}
+                    onClick={() => setConfirmDelCv(c)}
                     className="grid h-9 w-9 place-items-center rounded-lg text-danger-foreground hover:bg-danger-soft"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -484,7 +522,11 @@ function StudentProfileSheet() {
             className="w-full"
             onClick={() => fileRef.current?.click()}
           >
-            {uploadingCv ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            {uploadingCv ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
             {uploadingCv ? "Mengunggah…" : "Unggah PDF baru (maks. 5 MB)"}
           </Btn>
         </div>
@@ -519,6 +561,30 @@ function StudentProfileSheet() {
           </Btn>
         </form>
       )}
+      <Modal
+        open={!!confirmDelCv}
+        onClose={() => setConfirmDelCv(null)}
+        title="Hapus berkas CV?"
+        footer={
+          <>
+            <Btn variant="outline" onClick={() => setConfirmDelCv(null)}>
+              Batal
+            </Btn>
+            <Btn
+              variant="danger"
+              onClick={() => {
+                if (confirmDelCv) void deleteCv(confirmDelCv);
+                setConfirmDelCv(null);
+              }}
+            >
+              Hapus
+            </Btn>
+          </>
+        }
+      >
+        Berkas <strong className="text-foreground">{confirmDelCv?.name}</strong> akan dihapus
+        permanen dan dilepas dari lamaran terkait.
+      </Modal>
     </Sheet>
   );
 }
@@ -532,15 +598,18 @@ export function StudentShell({ children }: { children: ReactNode }) {
   const { screen, replace, go, user, apps, now, logout, setProfileSheetOpen } = useStore();
   const [confirmOut, setConfirmOut] = useState(false);
 
-  const upcomingCount = apps
-    .flatMap((a) => a.schedules)
-    .filter((s) => s.at > now).length;
+  const upcomingCount = apps.flatMap((a) => a.schedules).filter((s) => s.at > now).length;
 
   const navItems = [
     { name: "home" as const, label: "Beranda", icon: Home, badge: null as number | null },
     { name: "kanban" as const, label: "Lamaran", icon: Columns3, badge: apps.length || null },
     { name: "radar" as const, label: "Radar Tenggat", icon: Radar, badge: upcomingCount || null },
-    { name: "dashboard" as const, label: "Dasbor Analitik", icon: BarChart3, badge: null as number | null },
+    {
+      name: "dashboard" as const,
+      label: "Dasbor Analitik",
+      icon: BarChart3,
+      badge: null as number | null,
+    },
   ];
 
   const showBottomNav = ["home", "kanban", "radar", "dashboard"].includes(screen.name);
@@ -563,7 +632,9 @@ export function StudentShell({ children }: { children: ReactNode }) {
             <p className="truncate text-lg font-extrabold leading-none tracking-tight text-foreground">
               {SITE_CONFIG.name}
             </p>
-            <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{SCHOOL_SHORT_NAME}</p>
+            <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">
+              {SCHOOL_SHORT_NAME}
+            </p>
           </div>
         </div>
 
@@ -659,8 +730,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
               variant="danger"
               onClick={() => {
                 setConfirmOut(false);
-                void logout();
-                toast("Anda telah keluar");
+                void logout().then(() => toast("Anda telah keluar"));
               }}
             >
               Keluar
@@ -687,6 +757,14 @@ export function Modal({
   children?: ReactNode | undefined;
   footer?: ReactNode | undefined;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
     <div
@@ -719,6 +797,14 @@ export function Sheet({
   title: string;
   children: ReactNode;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
     <div
@@ -812,7 +898,13 @@ export function Empty({ text, icon }: { text: string; icon?: ReactNode | undefin
   );
 }
 
-export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode | undefined }) {
+export function SectionTitle({
+  children,
+  right,
+}: {
+  children: ReactNode;
+  right?: ReactNode | undefined;
+}) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
       <h2 className="text-base font-bold text-foreground">{children}</h2>

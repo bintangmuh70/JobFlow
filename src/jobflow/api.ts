@@ -1,6 +1,16 @@
 import { supabase } from "@/lib/supabase";
 import { SCHOOL_NAME } from "@/lib/constants";
-import type { Account, Application, Cv, GuidanceNote, Remind, Role, Schedule, ScheduleType, Status } from "./data";
+import type {
+  Account,
+  Application,
+  Cv,
+  GuidanceNote,
+  Remind,
+  Role,
+  Schedule,
+  ScheduleType,
+  Status,
+} from "./data";
 
 interface ProfileRow {
   id: string;
@@ -135,7 +145,8 @@ function mapApplication(row: ApplicationRow): Application {
     url: row.url ?? undefined,
     status: row.status,
     lastUpdated: new Date(row.last_updated),
-    history: history.length > 0 ? history : [{ status: row.status, date: new Date(row.applied_date) }],
+    history:
+      history.length > 0 ? history : [{ status: row.status, date: new Date(row.applied_date) }],
     schedules,
     cv: row.cvs ? mapCv(row.cvs) : undefined,
     followedUp: row.followed_up,
@@ -146,16 +157,24 @@ function mapApplication(row: ApplicationRow): Application {
 export function translateAuthError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes("invalid login credentials")) return "Surel atau kata sandi salah";
-  if (m.includes("email not confirmed")) return "Surel belum diverifikasi. Silakan cek kotak masuk surelmu.";
-  if (m.includes("user already registered") || m.includes("already been registered")) return "Surel sudah terdaftar";
+  if (m.includes("email not confirmed"))
+    return "Surel belum diverifikasi. Silakan cek kotak masuk surelmu.";
+  if (m.includes("user already registered") || m.includes("already been registered"))
+    return "Surel sudah terdaftar";
   if (m.includes("password should be at least")) return "Kata sandi minimal 8 karakter";
-  if (m.includes("rate limit") || m.includes("too many requests")) return "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.";
-  if (m.includes("network") || m.includes("fetch")) return "Gagal terhubung ke server. Periksa koneksi internetmu.";
+  if (m.includes("rate limit") || m.includes("too many requests"))
+    return "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.";
+  if (m.includes("network") || m.includes("fetch"))
+    return "Gagal terhubung ke server. Periksa koneksi internetmu.";
   return message;
 }
 
 export async function fetchProfile(userId: string): Promise<Account | null> {
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", userId)
+    .maybeSingle();
   if (error) {
     throw new Error(error.message);
   }
@@ -208,39 +227,36 @@ export async function verifyRegistrationCode(code: string): Promise<boolean> {
   if (!cleaned) return false;
   const { data, error } = await supabase.rpc("verify_registration_code", { input_code: cleaned });
   if (error) {
-    // Fallback aman jika migrasi SQL school_settings belum dijalankan di Supabase
-    if (error.message.includes("verify_registration_code") || error.code === "PGRST202") {
-      return cleaned.toUpperCase() === "SMKN53-2026";
-    }
-    throw new Error(error.message);
+    throw new Error("Gagal memverifikasi kode akses sekolah. Hubungi Guru BK.");
   }
   return Boolean(data);
 }
 
-export async function getSchoolRegistrationCode(): Promise<string | null> {
+export async function getSchoolRegistrationCode(): Promise<string> {
   const { data, error } = await supabase
     .from("school_settings")
     .select("registration_code")
     .eq("school", SCHOOL_NAME)
     .maybeSingle();
   if (error) {
-    if (error.message.includes("school_settings") || error.code === "42P01" || error.code === "PGRST205") {
-      return "SMKN53-2026";
-    }
     throw new Error(error.message);
   }
-  return (data as { registration_code: string } | null)?.registration_code ?? "SMKN53-2026";
+  return (data as { registration_code: string } | null)?.registration_code ?? "";
 }
 
 export async function updateSchoolRegistrationCode(newCode: string): Promise<string> {
   const formatted = newCode.trim().toUpperCase();
   if (formatted.length < 4) throw new Error("Kode akses minimal 4 karakter");
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("school_settings")
     .update({ registration_code: formatted, updated_at: new Date().toISOString() })
-    .eq("school", SCHOOL_NAME);
-  if (error) throw new Error(error.message);
-  return formatted;
+    .eq("school", SCHOOL_NAME)
+    .select("registration_code")
+    .single();
+  if (error || !data) {
+    throw new Error(error?.message ?? "Gagal memperbarui kode akses sekolah");
+  }
+  return (data as { registration_code: string }).registration_code;
 }
 
 export async function signUpStudent(input: {
@@ -251,7 +267,10 @@ export async function signUpStudent(input: {
   studentStatus: string;
   registrationCode: string;
   phone?: string | undefined;
-}): Promise<{ ok: true; needsConfirmation: boolean; account?: Account | undefined } | { ok: false; error: string }> {
+}): Promise<
+  | { ok: true; needsConfirmation: boolean; account?: Account | undefined }
+  | { ok: false; error: string }
+> {
   try {
     const validCode = await verifyRegistrationCode(input.registrationCode);
     if (!validCode) {
@@ -337,7 +356,11 @@ export async function loadStudentWorkspace(studentId: string): Promise<{
       .select(APP_SELECT)
       .eq("student_id", studentId)
       .order("last_updated", { ascending: false }),
-    supabase.from("cvs").select("*").eq("student_id", studentId).order("created_at", { ascending: false }),
+    supabase
+      .from("cvs")
+      .select("*")
+      .eq("student_id", studentId)
+      .order("created_at", { ascending: false }),
     supabase.from("interview_checklists").select("schedule_id, items").eq("student_id", studentId),
   ]);
 
@@ -412,7 +435,14 @@ export async function createApplicationInDb(
 
   return mapApplication({
     ...appRow,
-    status_history: [{ id: "init", application_id: appRow.id, status: "applied", changed_at: input.appliedDate.toISOString() }],
+    status_history: [
+      {
+        id: "init",
+        application_id: appRow.id,
+        status: "applied",
+        changed_at: input.appliedDate.toISOString(),
+      },
+    ],
     schedules: [],
     cvs: null,
   });
@@ -444,13 +474,17 @@ export async function updateApplicationStatusInDb(id: string, status: Status): P
   const now = new Date();
   const iso = now.toISOString();
 
-  const [appRes, histRes] = await Promise.all([
-    supabase.from("applications").update({ status, last_updated: iso }).eq("id", id),
-    supabase.from("status_history").insert({ application_id: id, status, changed_at: iso }),
-  ]);
+  // Jalankan update aplikasi terlebih dahulu agar tidak tercipta status_history yatim jika update gagal
+  const { error: appErr } = await supabase
+    .from("applications")
+    .update({ status, last_updated: iso })
+    .eq("id", id);
+  if (appErr) throw new Error(appErr.message);
 
-  if (appRes.error) throw new Error(appRes.error.message);
-  if (histRes.error) throw new Error(histRes.error.message);
+  const { error: histErr } = await supabase
+    .from("status_history")
+    .insert({ application_id: id, status, changed_at: iso });
+  if (histErr) throw new Error(histErr.message);
 
   return now;
 }
@@ -566,13 +600,16 @@ export async function getCvSignedUrl(storagePath: string): Promise<string> {
 }
 
 export async function deleteCvFromSupabase(cv: Cv): Promise<void> {
-  if (cv.storagePath) {
-    const { error: stErr } = await supabase.storage.from("cvs").remove([cv.storagePath]);
-    if (stErr) throw new Error(stErr.message);
-  }
+  // Hapus metadata DB terlebih dahulu agar tidak meninggalkan referensi CV rusak jika hapus DB gagal
   if (cv.id) {
     const { error: dbErr } = await supabase.from("cvs").delete().eq("id", cv.id);
     if (dbErr) throw new Error(dbErr.message);
+  }
+  if (cv.storagePath) {
+    const { error: stErr } = await supabase.storage.from("cvs").remove([cv.storagePath]);
+    if (stErr && !stErr.message.toLowerCase().includes("not found")) {
+      console.error("Gagal membersihkan berkas CV di storage:", stErr.message);
+    }
   }
 }
 
@@ -592,11 +629,17 @@ export async function updateProfileInDb(
   };
   if (patch.name !== undefined) payload["name"] = patch.name.trim();
   if ("major" in patch) payload["major"] = patch.major?.trim() || null;
-  if ("studentStatus" in patch) payload["student_status"] = patch.studentStatus?.trim() || "Kelas XII";
+  if ("studentStatus" in patch)
+    payload["student_status"] = patch.studentStatus?.trim() || "Kelas XII";
   if ("nip" in patch) payload["nip"] = patch.nip?.trim() || null;
   if ("phone" in patch) payload["phone"] = patch.phone?.trim() || null;
 
-  const { data, error } = await supabase.from("profiles").update(payload).eq("id", userId).select("*").single();
+  const { data, error } = await supabase
+    .from("profiles")
+    .update(payload)
+    .eq("id", userId)
+    .select("*")
+    .single();
   if (error || !data) throw new Error(error?.message ?? "Gagal memperbarui profil");
   return mapProfile(data as ProfileRow);
 }
@@ -607,7 +650,11 @@ export async function loadGuidanceNotes(studentId?: string): Promise<GuidanceNot
   const { data, error } = await query;
   if (error) {
     // Jika migrasi tabel guidance_notes belum dijalankan di Supabase, jangan sampai aplikasi error
-    if (error.message.includes("guidance_notes") || error.code === "42P01" || error.code === "PGRST205") {
+    if (
+      error.message.includes("guidance_notes") ||
+      error.code === "42P01" ||
+      error.code === "PGRST205"
+    ) {
       return [];
     }
     throw new Error(error.message);

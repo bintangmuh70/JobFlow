@@ -45,9 +45,6 @@ export type Screen =
   | { name: "gb-stats" }
   | { name: "gb-profile" };
 
-export const GURU_SCREENS = ["gb-dashboard", "gb-students", "gb-student", "gb-progress", "gb-stats", "gb-profile"];
-export const STUDENT_TABS = ["home", "kanban", "radar", "dashboard"];
-
 function isAllowedForRole(screen: Screen, role: Role): boolean {
   if (screen.name === "login" || screen.name === "register") return false;
   return role === "gurubk" ? screen.name.startsWith("gb-") : !screen.name.startsWith("gb-");
@@ -119,7 +116,7 @@ interface Store {
   updateProfile: (patch: ProfilePatch) => Promise<boolean>;
   updateRegistrationCode: (newCode: string) => Promise<boolean>;
   logout: () => Promise<void>;
-  refreshWorkspace: () => Promise<void>;
+  refreshWorkspace: () => Promise<boolean>;
   setStatus: (id: string, s: Status) => Promise<boolean>;
   update: (id: string, patch: Partial<Application>) => Promise<boolean>;
   add: (
@@ -136,6 +133,7 @@ interface Store {
 }
 
 const Ctx = createContext<Store | null>(null);
+// eslint-disable-next-line react-refresh/only-export-components
 export const useStore = () => useContext(Ctx)!;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -145,7 +143,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [cvs, setCvs] = useState<Cv[]>([]);
   const [checklists, setChecklists] = useState<Record<string, boolean[]>>({});
   const [guidanceNotes, setGuidanceNotes] = useState<GuidanceNote[]>([]);
-  const [registrationCode, setRegistrationCode] = useState("SMKN53-2026");
+  const [registrationCode, setRegistrationCode] = useState("");
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [stack, setStack] = useState<Screen[]>(() => {
     if (typeof window === "undefined") return [{ name: "login" }];
@@ -158,13 +156,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    // Countdown hanya menampilkan presisi menit; interval 30 detik menghindari re-render global setiap detik
+    const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
   }, []);
 
   const hydrateForAccount = useCallback(async (acc: Account) => {
     if (acc.role === "siswa") {
-      const [ws, notes] = await Promise.all([loadStudentWorkspace(acc.id), loadGuidanceNotes(acc.id)]);
+      const [ws, notes] = await Promise.all([
+        loadStudentWorkspace(acc.id),
+        loadGuidanceNotes(acc.id),
+      ]);
       setApps(ws.apps);
       setCvs(ws.cvs);
       setChecklists(ws.checklists);
@@ -174,12 +176,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const [ws, notes, code] = await Promise.all([
         loadGuruWorkspace(),
         loadGuidanceNotes(),
-        getSchoolRegistrationCode().catch(() => "SMKN53-2026"),
+        getSchoolRegistrationCode().catch(() => ""),
       ]);
       setStudents(ws.students);
       setApps(ws.allApps);
       setGuidanceNotes(notes);
-      setRegistrationCode(code ?? "SMKN53-2026");
+      setRegistrationCode(code);
       setCvs([]);
       setChecklists({});
     }
@@ -188,7 +190,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const enter = useCallback(
     async (acc: Account, preferred?: Screen | null) => {
       setUser(acc);
-      const target = preferred && isAllowedForRole(preferred, acc.role) ? preferred : defaultScreenForRole(acc.role);
+      const target =
+        preferred && isAllowedForRole(preferred, acc.role)
+          ? preferred
+          : defaultScreenForRole(acc.role);
       setStack([target]);
       syncBrowserUrl(target, "replace");
       window.scrollTo(0, 0);
@@ -205,7 +210,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     const initSession = async () => {
-      const requested = typeof window !== "undefined" ? pathToScreen(window.location.pathname) : null;
+      const requested =
+        typeof window !== "undefined" ? pathToScreen(window.location.pathname) : null;
       try {
         const { data } = await supabase.auth.getSession();
         const sessionUser = data.session?.user;
@@ -222,9 +228,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             await hydrateForAccount(profile);
             return;
           }
+          // Jika sesi Auth aktif tetapi profil tidak ada di DB, bersihkan sesi yatim
+          await signOutSupabase();
         }
         if (active) {
-          const fallback: Screen = requested?.name === "register" ? { name: "register" } : { name: "login" };
+          const fallback: Screen =
+            requested?.name === "register" ? { name: "register" } : { name: "login" };
           setStack([fallback]);
           syncBrowserUrl(fallback, "replace");
         }
@@ -267,7 +276,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setStack([next]);
         return;
       }
-      const next = parsed && isAllowedForRole(parsed, user.role) ? parsed : defaultScreenForRole(user.role);
+      const next =
+        parsed && isAllowedForRole(parsed, user.role) ? parsed : defaultScreenForRole(user.role);
       setStack([next]);
       window.scrollTo(0, 0);
     };
@@ -382,16 +392,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
 
     refreshWorkspace: async () => {
-      if (!user) return;
+      if (!user) return false;
       try {
         await hydrateForAccount(user);
+        return true;
       } catch (err) {
         toast.error(`Gagal menyegarkan data: ${(err as Error).message}`);
+        return false;
       }
     },
 
     setStatus: async (id, s) => {
-      const prev = allApps;
       const target = allApps.find((a) => a.id === id);
       if (!target || target.status === s) return false;
 
@@ -399,7 +410,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setApps((xs) =>
         xs.map((a) =>
           a.id === id
-            ? { ...a, status: s, lastUpdated: nowDate, history: [...a.history, { status: s, date: nowDate }] }
+            ? {
+                ...a,
+                status: s,
+                lastUpdated: nowDate,
+                history: [...a.history, { status: s, date: nowDate }],
+              }
             : a,
         ),
       );
@@ -408,14 +424,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await updateApplicationStatusInDb(id, s);
         return true;
       } catch (err) {
-        setApps(prev);
+        setApps((xs) => xs.map((a) => (a.id === id ? target : a)));
         toast.error(`Gagal mengubah status: ${(err as Error).message}`);
         return false;
       }
     },
 
     update: async (id, patch) => {
-      const prev = allApps;
+      const target = allApps.find((a) => a.id === id);
+      if (!target) return false;
       const nowDate = new Date();
       setApps((xs) => xs.map((a) => (a.id === id ? { ...a, ...patch, lastUpdated: nowDate } : a)));
 
@@ -423,7 +440,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await updateApplicationInDb(id, patch);
         return true;
       } catch (err) {
-        setApps(prev);
+        setApps((xs) => xs.map((a) => (a.id === id ? target : a)));
         toast.error(`Gagal menyimpan perubahan: ${(err as Error).message}`);
         return false;
       }
@@ -442,13 +459,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
 
     remove: async (id) => {
-      const prev = allApps;
+      const targetIndex = allApps.findIndex((a) => a.id === id);
+      const target = targetIndex >= 0 ? allApps[targetIndex] : undefined;
+      if (!target) return false;
       setApps((xs) => xs.filter((a) => a.id !== id));
       try {
         await deleteApplicationInDb(id);
         return true;
       } catch (err) {
-        setApps(prev);
+        setApps((xs) => {
+          if (xs.some((a) => a.id === id)) return xs;
+          const next = [...xs];
+          next.splice(Math.min(targetIndex, next.length), 0, target);
+          return next;
+        });
         toast.error(`Gagal menghapus lamaran: ${(err as Error).message}`);
         return false;
       }
@@ -471,7 +495,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
 
     removeSchedule: async (id, sid) => {
-      const prev = allApps;
+      const target = allApps.find((a) => a.id === id);
+      if (!target) return false;
       const nowDate = new Date();
       setApps((xs) =>
         xs.map((a) =>
@@ -484,7 +509,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await deleteScheduleInDb(id, sid);
         return true;
       } catch (err) {
-        setApps(prev);
+        setApps((xs) => xs.map((a) => (a.id === id ? target : a)));
         toast.error(`Gagal menghapus jadwal: ${(err as Error).message}`);
         return false;
       }

@@ -1,9 +1,10 @@
 -- ==============================================================================
 -- SKEMA DATABASE PRODUCTION JOBFLOW UNTUK SUPABASE (POSTGRESQL + AUTH + RLS)
--- Jalankan seluruh skrip ini sekali di menu SQL Editor Supabase Dashboard -> Run.
+-- Eksklusif untuk BKK SMK Negeri 53 Jakarta.
+-- Jalankan seluruh skrip ini sekali untuk inisialisasi baru di Supabase SQL Editor.
 -- ==============================================================================
 
--- 0. Bersihkan tabel prototype lama (karena sebelumnya memakai ID TEXT & masih kosong)
+-- 0. Bersihkan objek lama (khusus inisialisasi awal)
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 DROP FUNCTION IF EXISTS public.handle_new_user();
 DROP FUNCTION IF EXISTS public.current_user_role();
@@ -22,7 +23,7 @@ DROP TABLE IF EXISTS public.profiles CASCADE;
 CREATE TABLE public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   role TEXT NOT NULL DEFAULT 'siswa' CHECK (role IN ('siswa', 'gurubk')),
-  name TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   email TEXT NOT NULL UNIQUE,
   school TEXT NOT NULL DEFAULT 'SMK Negeri 53 Jakarta',
   major TEXT,
@@ -34,9 +35,9 @@ CREATE TABLE public.profiles (
 );
 
 -- 1b. TABEL PENGATURAN KODE AKSES SEKOLAH (Eksklusif SMKN 53 Jakarta)
-CREATE TABLE IF NOT EXISTS public.school_settings (
+CREATE TABLE public.school_settings (
   school TEXT PRIMARY KEY,
-  registration_code TEXT NOT NULL,
+  registration_code TEXT NOT NULL CHECK (length(trim(registration_code)) >= 4),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -48,7 +49,7 @@ ON CONFLICT (school) DO NOTHING;
 CREATE TABLE public.cvs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   size BIGINT NOT NULL CHECK (size > 0 AND size <= 5242880),
   storage_path TEXT NOT NULL UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -58,12 +59,12 @@ CREATE TABLE public.cvs (
 CREATE TABLE public.applications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  company TEXT NOT NULL,
-  position TEXT NOT NULL,
+  company TEXT NOT NULL CHECK (length(trim(company)) > 0),
+  position TEXT NOT NULL CHECK (length(trim(position)) > 0),
   location TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL DEFAULT 'LinkedIn',
   applied_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  salary BIGINT,
+  salary BIGINT CHECK (salary IS NULL OR salary >= 0),
   url TEXT,
   status TEXT NOT NULL DEFAULT 'applied'
     CHECK (status IN ('applied', 'screening', 'interview', 'offer', 'accepted', 'rejected')),
@@ -107,23 +108,27 @@ CREATE TABLE public.guidance_notes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   guru_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  guru_name TEXT NOT NULL,
-  note TEXT NOT NULL,
+  guru_name TEXT NOT NULL CHECK (length(trim(guru_name)) > 0),
+  note TEXT NOT NULL CHECK (length(trim(note)) > 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Index untuk performa query
+-- Indeks performa (mencakup seluruh kolom Foreign Key & query utama)
 CREATE INDEX idx_profiles_role_school ON public.profiles(role, school);
 CREATE INDEX idx_applications_student_id ON public.applications(student_id);
+CREATE INDEX idx_applications_cv_id ON public.applications(cv_id);
 CREATE INDEX idx_applications_status ON public.applications(status);
 CREATE INDEX idx_status_history_app_id ON public.status_history(application_id);
 CREATE INDEX idx_schedules_app_id ON public.schedules(application_id);
 CREATE INDEX idx_schedules_at ON public.schedules(scheduled_at);
 CREATE INDEX idx_cvs_student_id ON public.cvs(student_id);
+CREATE INDEX idx_interview_checklists_student_id ON public.interview_checklists(student_id);
+CREATE INDEX idx_guidance_notes_student_id ON public.guidance_notes(student_id);
+CREATE INDEX idx_guidance_notes_guru_id ON public.guidance_notes(guru_id);
 
 -- ==============================================================================
 -- TRIGGER AUTO-CREATE PROFILE SAAT USER DAFTAR LEWAT SUPABASE AUTH
--- Pendaftaran publik selalu diberi role 'siswa' demi keamanan.
+-- Pendaftaran publik selalu diberi role 'siswa' dan sekolah SMKN 53 Jakarta.
 -- Akun Guru BK dibuat/di-upgrade oleh admin melalui dashboard/service role.
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -149,12 +154,15 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- ==============================================================================
 -- HELPER FUNCTIONS UNTUK ROW LEVEL SECURITY (Anti Infinite Recursion)
+-- Hak eksekusi dicabut dari PUBLIC/anon agar tidak terbuka sebagai RPC publik.
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.current_user_role()
 RETURNS TEXT
@@ -163,7 +171,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid();
+  SELECT role FROM public.profiles WHERE id = (SELECT auth.uid());
 $$;
 
 CREATE OR REPLACE FUNCTION public.current_user_school()
@@ -173,16 +181,24 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT school FROM public.profiles WHERE id = auth.uid();
+  SELECT school FROM public.profiles WHERE id = (SELECT auth.uid());
 $$;
+
+REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated;
+
+REVOKE ALL ON FUNCTION public.current_user_school() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.current_user_school() TO authenticated;
 
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
--- Aturan:
---   - Siswa hanya bisa baca/tulis data miliknya sendiri.
---   - Guru BK hanya bisa membaca profil & progres siswa di sekolah yang sama.
+-- Optimasi Supabase Postgres Best Practices:
+--   - Menggunakan TO authenticated (tidak dievaluasi untuk anon).
+--   - Menggunakan (SELECT auth.uid()) agar dihitung sekali per query (initPlan).
+--   - Menggabungkan policy SELECT per tabel agar bebas multiple_permissive_policies.
 -- ==============================================================================
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cvs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.applications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.status_history ENABLE ROW LEVEL SECURITY;
@@ -191,118 +207,211 @@ ALTER TABLE public.interview_checklists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guidance_notes ENABLE ROW LEVEL SECURITY;
 
 -- Policies: profiles
-CREATE POLICY "profiles_select_own"
+CREATE POLICY "profiles_select_authenticated"
   ON public.profiles FOR SELECT
-  USING (id = auth.uid());
-
-CREATE POLICY "profiles_select_gurubk_same_school"
-  ON public.profiles FOR SELECT
+  TO authenticated
   USING (
-    public.current_user_role() = 'gurubk'
-    AND role = 'siswa'
-    AND LOWER(school) = LOWER(public.current_user_school())
+    id = (SELECT auth.uid())
+    OR (
+      public.current_user_role() = 'gurubk'
+      AND role = 'siswa'
+      AND LOWER(school) = LOWER(public.current_user_school())
+    )
   );
 
 CREATE POLICY "profiles_update_own"
   ON public.profiles FOR UPDATE
-  USING (id = auth.uid())
-  WITH CHECK (id = auth.uid() AND role = public.current_user_role());
+  TO authenticated
+  USING (id = (SELECT auth.uid()))
+  WITH CHECK (
+    id = (SELECT auth.uid())
+    AND role = public.current_user_role()
+    AND LOWER(school) = LOWER(public.current_user_school())
+  );
 
 -- Policies: cvs
 CREATE POLICY "cvs_all_own"
   ON public.cvs FOR ALL
-  USING (student_id = auth.uid())
-  WITH CHECK (student_id = auth.uid());
+  TO authenticated
+  USING (student_id = (SELECT auth.uid()))
+  WITH CHECK (student_id = (SELECT auth.uid()));
 
 -- Policies: applications
-CREATE POLICY "applications_all_own"
-  ON public.applications FOR ALL
-  USING (student_id = auth.uid())
-  WITH CHECK (student_id = auth.uid());
-
-CREATE POLICY "applications_select_gurubk"
+CREATE POLICY "applications_select_authenticated"
   ON public.applications FOR SELECT
+  TO authenticated
   USING (
-    public.current_user_role() = 'gurubk'
-    AND EXISTS (
-      SELECT 1 FROM public.profiles p
-      WHERE p.id = applications.student_id
-        AND p.role = 'siswa'
-        AND LOWER(p.school) = LOWER(public.current_user_school())
+    student_id = (SELECT auth.uid())
+    OR (
+      public.current_user_role() = 'gurubk'
+      AND EXISTS (
+        SELECT 1 FROM public.profiles p
+        WHERE p.id = applications.student_id
+          AND p.role = 'siswa'
+          AND LOWER(p.school) = LOWER(public.current_user_school())
+      )
     )
   );
 
+CREATE POLICY "applications_insert_own"
+  ON public.applications FOR INSERT
+  TO authenticated
+  WITH CHECK (student_id = (SELECT auth.uid()));
+
+CREATE POLICY "applications_update_own"
+  ON public.applications FOR UPDATE
+  TO authenticated
+  USING (student_id = (SELECT auth.uid()))
+  WITH CHECK (student_id = (SELECT auth.uid()));
+
+CREATE POLICY "applications_delete_own"
+  ON public.applications FOR DELETE
+  TO authenticated
+  USING (student_id = (SELECT auth.uid()));
+
 -- Policies: status_history
-CREATE POLICY "status_history_all_own"
-  ON public.status_history FOR ALL
+CREATE POLICY "status_history_select_authenticated"
+  ON public.status_history FOR SELECT
+  TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.applications a
-      WHERE a.id = status_history.application_id AND a.student_id = auth.uid()
+      WHERE a.id = status_history.application_id
+        AND (
+          a.student_id = (SELECT auth.uid())
+          OR (
+            public.current_user_role() = 'gurubk'
+            AND EXISTS (
+              SELECT 1 FROM public.profiles p
+              WHERE p.id = a.student_id
+                AND p.role = 'siswa'
+                AND LOWER(p.school) = LOWER(public.current_user_school())
+            )
+          )
+        )
     )
-  )
+  );
+
+CREATE POLICY "status_history_insert_own"
+  ON public.status_history FOR INSERT
+  TO authenticated
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.applications a
-      WHERE a.id = status_history.application_id AND a.student_id = auth.uid()
+      WHERE a.id = status_history.application_id AND a.student_id = (SELECT auth.uid())
     )
   );
 
-CREATE POLICY "status_history_select_gurubk"
-  ON public.status_history FOR SELECT
+CREATE POLICY "status_history_delete_own"
+  ON public.status_history FOR DELETE
+  TO authenticated
   USING (
-    public.current_user_role() = 'gurubk'
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.applications a
-      JOIN public.profiles p ON p.id = a.student_id
-      WHERE a.id = status_history.application_id
-        AND p.role = 'siswa'
-        AND LOWER(p.school) = LOWER(public.current_user_school())
+      WHERE a.id = status_history.application_id AND a.student_id = (SELECT auth.uid())
     )
   );
 
 -- Policies: schedules
-CREATE POLICY "schedules_all_own"
-  ON public.schedules FOR ALL
+CREATE POLICY "schedules_select_authenticated"
+  ON public.schedules FOR SELECT
+  TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.applications a
-      WHERE a.id = schedules.application_id AND a.student_id = auth.uid()
+      WHERE a.id = schedules.application_id
+        AND (
+          a.student_id = (SELECT auth.uid())
+          OR (
+            public.current_user_role() = 'gurubk'
+            AND EXISTS (
+              SELECT 1 FROM public.profiles p
+              WHERE p.id = a.student_id
+                AND p.role = 'siswa'
+                AND LOWER(p.school) = LOWER(public.current_user_school())
+            )
+          )
+        )
+    )
+  );
+
+CREATE POLICY "schedules_insert_own"
+  ON public.schedules FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.applications a
+      WHERE a.id = schedules.application_id AND a.student_id = (SELECT auth.uid())
+    )
+  );
+
+CREATE POLICY "schedules_update_own"
+  ON public.schedules FOR UPDATE
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.applications a
+      WHERE a.id = schedules.application_id AND a.student_id = (SELECT auth.uid())
     )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.applications a
-      WHERE a.id = schedules.application_id AND a.student_id = auth.uid()
+      WHERE a.id = schedules.application_id AND a.student_id = (SELECT auth.uid())
     )
   );
 
-CREATE POLICY "schedules_select_gurubk"
-  ON public.schedules FOR SELECT
+CREATE POLICY "schedules_delete_own"
+  ON public.schedules FOR DELETE
+  TO authenticated
   USING (
-    public.current_user_role() = 'gurubk'
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.applications a
-      JOIN public.profiles p ON p.id = a.student_id
-      WHERE a.id = schedules.application_id
-        AND p.role = 'siswa'
-        AND LOWER(p.school) = LOWER(public.current_user_school())
+      WHERE a.id = schedules.application_id AND a.student_id = (SELECT auth.uid())
     )
   );
 
 -- Policies: interview_checklists
 CREATE POLICY "checklists_all_own"
   ON public.interview_checklists FOR ALL
-  USING (student_id = auth.uid())
-  WITH CHECK (student_id = auth.uid());
+  TO authenticated
+  USING (student_id = (SELECT auth.uid()))
+  WITH CHECK (student_id = (SELECT auth.uid()));
 
 -- Policies: guidance_notes
-CREATE POLICY "guidance_notes_select_student"
+CREATE POLICY "guidance_notes_select_authenticated"
   ON public.guidance_notes FOR SELECT
-  USING (student_id = auth.uid());
+  TO authenticated
+  USING (
+    student_id = (SELECT auth.uid())
+    OR (
+      public.current_user_role() = 'gurubk'
+      AND EXISTS (
+        SELECT 1 FROM public.profiles p
+        WHERE p.id = guidance_notes.student_id
+          AND p.role = 'siswa'
+          AND LOWER(p.school) = LOWER(public.current_user_school())
+      )
+    )
+  );
 
-CREATE POLICY "guidance_notes_all_gurubk"
-  ON public.guidance_notes FOR ALL
+CREATE POLICY "guidance_notes_insert_gurubk"
+  ON public.guidance_notes FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    public.current_user_role() = 'gurubk'
+    AND guru_id = (SELECT auth.uid())
+    AND EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = guidance_notes.student_id
+        AND p.role = 'siswa'
+        AND LOWER(p.school) = LOWER(public.current_user_school())
+    )
+  );
+
+CREATE POLICY "guidance_notes_delete_gurubk"
+  ON public.guidance_notes FOR DELETE
+  TO authenticated
   USING (
     public.current_user_role() = 'gurubk'
     AND EXISTS (
@@ -311,16 +420,27 @@ CREATE POLICY "guidance_notes_all_gurubk"
         AND p.role = 'siswa'
         AND LOWER(p.school) = LOWER(public.current_user_school())
     )
+  );
+
+-- Policies: school_settings
+CREATE POLICY "school_settings_gurubk_select"
+  ON public.school_settings FOR SELECT
+  TO authenticated
+  USING (
+    public.current_user_role() = 'gurubk'
+    AND LOWER(school) = LOWER(public.current_user_school())
+  );
+
+CREATE POLICY "school_settings_gurubk_update"
+  ON public.school_settings FOR UPDATE
+  TO authenticated
+  USING (
+    public.current_user_role() = 'gurubk'
+    AND LOWER(school) = LOWER(public.current_user_school())
   )
   WITH CHECK (
     public.current_user_role() = 'gurubk'
-    AND guru_id = auth.uid()
-    AND EXISTS (
-      SELECT 1 FROM public.profiles p
-      WHERE p.id = guidance_notes.student_id
-        AND p.role = 'siswa'
-        AND LOWER(p.school) = LOWER(public.current_user_school())
-    )
+    AND LOWER(school) = LOWER(public.current_user_school())
   );
 
 -- ==============================================================================
@@ -339,39 +459,23 @@ DROP POLICY IF EXISTS "cvs_storage_delete_own" ON storage.objects;
 
 CREATE POLICY "cvs_storage_select_own"
   ON storage.objects FOR SELECT
-  USING (bucket_id = 'cvs' AND (storage.foldername(name))[1] = auth.uid()::text);
+  TO authenticated
+  USING (bucket_id = 'cvs' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text);
 
 CREATE POLICY "cvs_storage_insert_own"
   ON storage.objects FOR INSERT
-  WITH CHECK (bucket_id = 'cvs' AND (storage.foldername(name))[1] = auth.uid()::text);
+  TO authenticated
+  WITH CHECK (bucket_id = 'cvs' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text);
 
 CREATE POLICY "cvs_storage_delete_own"
   ON storage.objects FOR DELETE
-  USING (bucket_id = 'cvs' AND (storage.foldername(name))[1] = auth.uid()::text);
+  TO authenticated
+  USING (bucket_id = 'cvs' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text);
 
 -- ==============================================================================
--- RLS & RPC KODE AKSES PENDAFTARAN SMKN 53 JAKARTA
+-- RPC VERIFIKASI KODE AKSES PENDAFTARAN SMKN 53 JAKARTA
+-- Hanya mengembalikan boolean (true/false) tanpa pernah membocorkan isi tabel.
 -- ==============================================================================
-ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "school_settings_gurubk_select"
-  ON public.school_settings FOR SELECT
-  USING (
-    public.current_user_role() = 'gurubk'
-    AND LOWER(school) = LOWER(public.current_user_school())
-  );
-
-CREATE POLICY "school_settings_gurubk_update"
-  ON public.school_settings FOR UPDATE
-  USING (
-    public.current_user_role() = 'gurubk'
-    AND LOWER(school) = LOWER(public.current_user_school())
-  )
-  WITH CHECK (
-    public.current_user_role() = 'gurubk'
-    AND LOWER(school) = LOWER(public.current_user_school())
-  );
-
 CREATE OR REPLACE FUNCTION public.verify_registration_code(input_code TEXT)
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -387,4 +491,5 @@ AS $$
   );
 $$;
 
+REVOKE ALL ON FUNCTION public.verify_registration_code(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.verify_registration_code(TEXT) TO anon, authenticated;

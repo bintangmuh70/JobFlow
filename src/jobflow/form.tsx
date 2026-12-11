@@ -20,7 +20,9 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
     salary: ex?.salary ? ex.salary.toLocaleString("id-ID") : "",
     companyNotes: ex?.companyNotes ?? "",
   });
-  const [err, setErr] = useState<Partial<Record<"company" | "position" | "date" | "url", string>>>({});
+  const [err, setErr] = useState<Partial<Record<"company" | "position" | "date" | "url", string>>>(
+    {},
+  );
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v });
 
@@ -30,9 +32,9 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
     if (!f.company.trim()) er.company = "Perusahaan wajib diisi";
     if (!f.position.trim()) er.position = "Posisi wajib diisi";
     if (!f.date) er.date = "Tanggal apply wajib diisi";
-    if (f.url) {
+    if (f.url.trim()) {
       try {
-        const u = new URL(f.url);
+        const u = new URL(f.url.trim());
         if (!/^https?:$/.test(u.protocol)) throw 0;
       } catch {
         er.url = "Tautan harus berformat URL, contoh: https://contoh.com/lowongan";
@@ -95,7 +97,12 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
             />
           </Field>
           <Field label="Tanggal apply *" error={err.date}>
-            <Input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} err={!!err.date} />
+            <Input
+              type="date"
+              value={f.date}
+              onChange={(e) => set("date", e.target.value)}
+              err={!!err.date}
+            />
           </Field>
           <Field label="Dilamar lewat">
             <Select
@@ -123,7 +130,9 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
           </Field>
           <Field label="Ekspektasi gaji">
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-foreground">Rp</span>
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-foreground">
+                Rp
+              </span>
               <Input
                 inputMode="numeric"
                 value={f.salary}
@@ -137,7 +146,10 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
             </div>
           </Field>
           <div className="md:col-span-2">
-            <Field label="Catatan profil perusahaan" hint="Opsional — muncul saat persiapan wawancara">
+            <Field
+              label="Catatan profil perusahaan"
+              hint="Opsional — muncul saat persiapan wawancara"
+            >
               <textarea
                 rows={3}
                 value={f.companyNotes}

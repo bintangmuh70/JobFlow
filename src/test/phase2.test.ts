@@ -27,6 +27,9 @@ describe("URL routing mapper (Phase 2)", () => {
       expect(screenToPath(screen)).toBe(expectedPath);
       expect(pathToScreen(expectedPath)).toEqual(screen);
     }
+
+    expect(pathToScreen("/halaman-tidak-dikenal")).toBeNull();
+    expect(pathToScreen("/kanban")).toEqual({ name: "kanban" });
   });
 });
 
