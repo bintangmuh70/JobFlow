@@ -1,143 +1,150 @@
 import { useEffect, useState } from "react";
-import {
-  Clock,
-  CalendarX2,
-  TrendingUp,
-  Trophy,
-  Hourglass,
-  XCircle,
-  Calendar,
-  Download,
-} from "lucide-react";
+import { CalendarX2, Calendar, Download } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Header, Empty } from "./ui";
+import { Empty, Header, PageBody, Panel, StatStrip } from "./ui";
 import { useStore } from "./store";
-import { computeStats, fmtCountdown, fmtDateTime } from "./data";
+import {
+  computeStats,
+  fmtCountdown,
+  fmtDate,
+  fmtDateTime,
+  type Application,
+  type Schedule,
+} from "./data";
 import { buildGoogleCalendarUrl, downloadScheduleIcs } from "./calendar";
 
-export function RadarScreen() {
-  const { apps, go, now } = useStore();
-  const items = apps
-    .flatMap((a) => a.schedules.map((s) => ({ a, s })))
-    .sort((x, y) => {
-      const px = x.s.at < now,
-        py = y.s.at < now;
-      if (px !== py) return px ? 1 : -1;
-      return px ? y.s.at.getTime() - x.s.at.getTime() : x.s.at.getTime() - y.s.at.getTime();
-    });
-  const upcoming = items.filter((i) => i.s.at > now).length;
+type Item = { a: Application; s: Schedule };
+type Tone = "urgent" | "upcoming" | "past";
 
+function AgendaRow({ item: { a, s }, tone }: { item: Item; tone: Tone }) {
+  const { go, now } = useStore();
+  const [day, month] = fmtDate(s.at).split(" ");
   return (
-    <div className="pb-28 lg:pb-10">
-      <Header title="Radar tenggat" subtitle={`${upcoming} jadwal mendatang`} />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-5 pt-5 md:grid-cols-2 md:gap-4 md:px-8 md:pt-7 xl:grid-cols-3">
-        {items.length === 0 && (
-          <div className="md:col-span-2 xl:col-span-3">
-            <Empty
-              icon={<CalendarX2 className="h-8 w-8" />}
-              text="Belum ada jadwal. Tambahkan jadwal dari halaman detail lamaran."
-            />
-          </div>
-        )}
-        {items.map(({ a, s }) => {
-          const left = s.at.getTime() - now.getTime();
-          const past = left <= 0;
-          const urgent = !past && left < 86400000;
-          return (
-            <div
-              key={s.id}
-              onClick={() => go({ name: "detail", id: a.id })}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  go({ name: "detail", id: a.id });
-                }
-              }}
+    <li
+      className={cn(
+        "flex flex-col gap-3 p-4 md:flex-row md:items-center md:gap-5 md:px-5",
+        tone === "past" && "bg-muted/60",
+      )}
+    >
+      <button
+        onClick={() => go({ name: "detail", id: a.id })}
+        className="group flex min-w-0 flex-1 items-center gap-4 text-left"
+      >
+        <span
+          className={cn(
+            "grid h-14 w-14 shrink-0 place-content-center rounded-lg text-center",
+            tone === "urgent"
+              ? "bg-destructive text-destructive-foreground"
+              : tone === "past"
+                ? "bg-disabled text-disabled-foreground"
+                : "bg-primary-soft text-primary",
+          )}
+        >
+          <span className="block text-xl font-extrabold leading-none tabular-nums">{day}</span>
+          <span className="mt-0.5 block text-xs font-semibold">{month}</span>
+        </span>
+        <span className="min-w-0">
+          <span className="block font-bold text-foreground group-hover:underline">
+            {s.type} · {a.company}
+          </span>
+          <span className="block text-sm text-muted-foreground">{a.position}</span>
+          <span className="block text-sm text-foreground">{fmtDateTime(s.at)}</span>
+        </span>
+      </button>
+
+      {tone === "past" ? (
+        <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+          <CalendarX2 className="h-4 w-4" /> Terlewat
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <p className="md:text-right">
+            <span className="block text-xs text-muted-foreground">Sisa waktu</span>
+            <span
               className={cn(
-                "flex w-full cursor-pointer flex-col rounded-2xl border p-4 text-left shadow-card transition-transform active:scale-[0.99]",
-                urgent
-                  ? "border-destructive bg-destructive text-destructive-foreground"
-                  : past
-                    ? "border-border bg-disabled text-foreground"
-                    : "border-border bg-card text-foreground",
+                "block text-base font-extrabold tabular-nums",
+                tone === "urgent" ? "text-danger-foreground" : "text-foreground",
               )}
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-xs font-bold",
-                    urgent
-                      ? "bg-destructive-foreground text-danger-foreground"
-                      : past
-                        ? "bg-card text-foreground"
-                        : "bg-primary-soft text-secondary-foreground",
-                  )}
-                >
-                  {s.type}
-                </span>
-                {urgent && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-destructive-foreground px-2 py-0.5 text-xs font-bold">
-                    <Clock className="h-3.5 w-3.5" /> &lt; 24 jam
-                  </span>
-                )}
-                {past && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-foreground px-2 py-0.5 text-xs font-bold">
-                    <CalendarX2 className="h-3.5 w-3.5" /> Terlewat
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-lg font-bold">{a.company}</p>
-              <p className="text-sm">{a.position}</p>
-              <p className="mt-1 text-sm font-medium">{fmtDateTime(s.at)}</p>
-              <span className="block min-h-3 flex-1" />
-              <div
-                className={cn(
-                  "flex items-baseline justify-between rounded-xl px-3 py-2",
-                  urgent ? "bg-destructive-foreground/15" : past ? "bg-card/60" : "bg-muted",
-                )}
+              {fmtCountdown(s.at.getTime() - now.getTime())}
+            </span>
+          </p>
+          <div className="flex gap-2">
+            <a
+              href={buildGoogleCalendarUrl(a, s)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary hover:bg-primary-soft/70"
+            >
+              <Calendar className="h-4 w-4" /> Google Calendar
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                downloadScheduleIcs(a, s);
+                toast.success("Berkas kalender (.ics) diunduh");
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:border-primary"
+            >
+              <Download className="h-4 w-4" /> .ics
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function RadarScreen() {
+  const { apps, now } = useStore();
+  const items: Item[] = apps
+    .flatMap((a) => a.schedules.map((s) => ({ a, s })))
+    .sort((x, y) => x.s.at.getTime() - y.s.at.getTime());
+  const left = (i: Item) => i.s.at.getTime() - now.getTime();
+  const upcoming = items.filter((i) => left(i) > 0);
+
+  const groups: { tone: Tone; title: string; list: Item[] }[] = [
+    {
+      tone: "urgent",
+      title: "Kurang dari 24 jam",
+      list: upcoming.filter((i) => left(i) < 86400000),
+    },
+    { tone: "upcoming", title: "Akan datang", list: upcoming.filter((i) => left(i) >= 86400000) },
+    // Yang terakhir terlewat tampil paling atas
+    { tone: "past", title: "Sudah terlewat", list: items.filter((i) => left(i) <= 0).reverse() },
+  ];
+
+  return (
+    <div>
+      <Header title="Radar tenggat" subtitle={`${upcoming.length} jadwal mendatang`} />
+      <PageBody className="space-y-6">
+        {items.length === 0 && (
+          <Empty
+            icon={<CalendarX2 className="h-8 w-8" />}
+            text="Belum ada jadwal. Tambahkan jadwal dari halaman detail lamaran."
+          />
+        )}
+        {groups.map(
+          (g) =>
+            g.list.length > 0 && (
+              <Panel
+                key={g.tone}
+                title={g.title}
+                flush
+                right={
+                  <span className="text-sm text-muted-foreground">{g.list.length} jadwal</span>
+                }
               >
-                <span className="text-xs font-semibold">Sisa waktu</span>
-                <span className="text-lg font-extrabold tabular-nums">{fmtCountdown(left)}</span>
-              </div>
-              {!past && (
-                <div className="mt-2.5 flex gap-2" onClick={(e) => e.stopPropagation()}>
-                  <a
-                    href={buildGoogleCalendarUrl(a, s)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold",
-                      urgent
-                        ? "bg-destructive-foreground text-danger-foreground"
-                        : "bg-primary-soft text-primary hover:bg-primary-soft/80",
-                    )}
-                  >
-                    <Calendar className="h-3.5 w-3.5" /> Google Calendar
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      downloadScheduleIcs(a, s);
-                      toast.success("Berkas kalender (.ics) diunduh");
-                    }}
-                    className={cn(
-                      "inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold",
-                      urgent
-                        ? "border border-destructive-foreground/50 text-destructive-foreground"
-                        : "border border-border bg-card text-foreground hover:border-primary",
-                    )}
-                  >
-                    <Download className="h-3.5 w-3.5" /> .ics
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                <ul className="divide-y divide-border">
+                  {g.list.map((item) => (
+                    <AgendaRow key={item.s.id} item={item} tone={g.tone} />
+                  ))}
+                </ul>
+              </Panel>
+            ),
+        )}
+      </PageBody>
     </div>
   );
 }
@@ -151,89 +158,56 @@ export function DashboardScreen() {
   }, []);
   const st = computeStats(apps);
   const stages = [
-    { label: "Total lamaran", n: st.total, pct: 100, cls: "bg-primary text-primary-foreground" },
-    {
-      label: "Sampai Interview",
-      n: st.reached,
-      pct: st.reachedPct,
-      cls: "bg-primary/80 text-primary-foreground",
-    },
-    { label: "Offering", n: st.offer, pct: st.offerPct, cls: "bg-success text-primary-foreground" },
-    {
-      label: "Diterima",
-      n: st.accepted,
-      pct: st.acceptedPct,
-      cls: "bg-accepted text-primary-foreground",
-    },
-  ];
-  const stats = [
-    { label: "Konversi ke interview", v: `${st.reachedPct}%`, icon: TrendingUp },
-    { label: "Interview → offering", v: `${st.interviewToOffer}%`, icon: Trophy },
-    { label: "Masih menunggu", v: st.waiting, icon: Hourglass },
-    { label: "Ditolak", v: st.rejected, icon: XCircle },
+    { label: "Total lamaran", n: st.total, pct: st.total ? 100 : 0, cls: "bg-primary" },
+    { label: "Sampai Interview", n: st.reached, pct: st.reachedPct, cls: "bg-primary/80" },
+    { label: "Offering", n: st.offer, pct: st.offerPct, cls: "bg-success" },
+    { label: "Diterima", n: st.accepted, pct: st.acceptedPct, cls: "bg-accepted" },
   ];
 
   return (
-    <div className="pb-28 lg:pb-10">
+    <div>
       <Header title="Dasbor" subtitle="Ringkasan perjalanan karier" />
-      <div className="px-5 pt-5 md:px-8 md:pt-7">
+      <PageBody className="space-y-6">
         {loading ? (
-          <div
-            aria-busy="true"
-            aria-label="Memuat"
-            className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
-          >
-            <div className="h-64 animate-pulse rounded-2xl bg-disabled lg:h-80" />
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-24 animate-pulse rounded-2xl bg-disabled" />
-              ))}
-            </div>
+          <div aria-busy="true" aria-label="Memuat" className="space-y-6">
+            <div className="h-24 animate-pulse rounded-lg bg-disabled" />
+            <div className="h-72 animate-pulse rounded-lg bg-disabled" />
           </div>
         ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5">
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-card md:p-6">
-              <h2 className="font-bold text-foreground">Funnel konversi</h2>
-              <div className="mx-auto mt-4 flex max-w-xl flex-col items-center gap-1.5 md:mt-6 md:gap-2">
-                {stages.map((s, i) => (
+          <>
+            <StatStrip
+              label="Angka utama"
+              items={[
+                { label: "Konversi ke interview", value: `${st.reachedPct}%` },
+                { label: "Interview ke offering", value: `${st.interviewToOffer}%` },
+                { label: "Masih menunggu", value: st.waiting },
+                { label: "Ditolak", value: st.rejected },
+              ]}
+            />
+            <Panel title="Funnel konversi">
+              <div className="space-y-5">
+                {stages.map((s) => (
                   <div
                     key={s.label}
-                    className={cn(
-                      "flex min-h-[64px] flex-col md:min-h-[80px] items-center justify-center px-2 text-center",
-                      s.cls,
-                    )}
-                    style={{
-                      width: `${100 - i * 17}%`,
-                      clipPath: "polygon(0 0, 100% 0, 92% 100%, 8% 100%)",
-                    }}
+                    className="grid gap-x-5 gap-y-1.5 md:grid-cols-[160px_minmax(0,1fr)_110px] md:items-center"
                   >
-                    <span className="text-xs font-semibold">{s.label}</span>
-                    <span className="text-lg font-extrabold">
-                      {s.n} <span className="text-sm font-semibold">({s.pct}%)</span>
-                    </span>
+                    <p className="text-sm font-semibold text-foreground">{s.label}</p>
+                    <div className="h-7 overflow-hidden rounded bg-muted md:h-9">
+                      <div className={cn("h-full rounded", s.cls)} style={{ width: `${s.pct}%` }} />
+                    </div>
+                    <p className="text-sm text-muted-foreground md:text-right">
+                      <span className="text-lg font-extrabold tabular-nums text-foreground">
+                        {s.n}
+                      </span>{" "}
+                      ({s.pct}%)
+                    </p>
                   </div>
                 ))}
               </div>
-            </section>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-2">
-              {stats.map((s) => (
-                <div
-                  key={s.label}
-                  className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-card md:p-5"
-                >
-                  <s.icon className="h-5 w-5 text-primary" />
-                  <span className="mt-2 text-2xl font-extrabold text-foreground md:text-3xl">
-                    {s.v}
-                  </span>
-                  <span className="mt-0.5 text-xs font-medium text-muted-foreground">
-                    {s.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+            </Panel>
+          </>
         )}
-      </div>
+      </PageBody>
     </div>
   );
 }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Logo JobFlow">
+  <rect width="120" height="120" rx="28" fill="#1E3A8A"/>
+  <path d="M22 74Q42 68 58 80V98Q42 87 22 92ZM98 74Q78 68 62 80V98Q78 87 98 92Z" fill="#FFFFFF"/>
+  <path d="M30 60L49 43L64 54L87 31M70 29H89V48" fill="none" stroke="#F5B82E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

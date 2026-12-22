@@ -14,10 +14,10 @@ import {
   BarChart3,
   MoreVertical,
   X,
-  Briefcase,
   Plus,
-  LogOut,
-  UserRound,
+  ChevronDown,
+  Clock,
+  MapPin,
   FileText,
   Upload,
   Trash2,
@@ -29,7 +29,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { STATUS_DOT, STATUS_LABEL, fmtSize, type Cv, type Status } from "./data";
-import { useStore } from "./store";
+import { useStore, type Screen } from "./store";
 import { getCvSignedUrl } from "./api";
 import {
   SCHOOL_NAME,
@@ -62,7 +62,7 @@ export function Btn({
     <button
       {...p}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-foreground",
+        "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-foreground",
         size === "md" ? "h-12 px-5 text-[15px]" : "h-9 px-3 text-sm",
         v[variant],
         className,
@@ -96,7 +96,7 @@ export function Field({
 
 const inputCls = (err?: boolean) =>
   cn(
-    "h-12 w-full rounded-xl border bg-card px-3.5 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25 disabled:bg-muted disabled:text-muted-foreground",
+    "h-12 w-full rounded-lg border bg-card px-3.5 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25 disabled:bg-muted disabled:text-muted-foreground",
     err ? "border-destructive" : "border-input",
   );
 
@@ -105,7 +105,7 @@ export function Input({
   className,
   ...p
 }: InputHTMLAttributes<HTMLInputElement> & { err?: boolean | undefined }) {
-  return <input {...p} className={cn(inputCls(err), className)} />;
+  return <input {...p} aria-invalid={err || undefined} className={cn(inputCls(err), className)} />;
 }
 
 export function Select({
@@ -124,6 +124,7 @@ export function Select({
   return (
     <select
       aria-label={ariaLabel}
+      aria-invalid={err || undefined}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
@@ -157,7 +158,7 @@ export function Card({
     <div
       onClick={onClick}
       className={cn(
-        "rounded-2xl border border-border bg-card p-4 shadow-card",
+        "rounded-lg border border-border bg-card p-4 shadow-card",
         onClick && "cursor-pointer transition-transform active:scale-[0.99]",
         className,
       )}
@@ -191,102 +192,339 @@ export function StatusBadge({ status }: { status: Status }) {
   );
 }
 
-/**
- * Header adaptif:
- * - Mobile (< lg): Header biru melengkung nyaman untuk layar HP.
- * - Desktop (>= lg): Header bersih, datar, dan ringkas berdampingan dengan Sidebar kiri.
- */
+/** Lebar isi yang sama untuk header, menu, isi halaman, dan footer. */
+const CONTAINER = "mx-auto w-full max-w-[1240px] px-5 md:px-8";
+
+export function PageBody({
+  className,
+  children,
+}: {
+  className?: string | undefined;
+  children: ReactNode;
+}) {
+  return <div className={cn(CONTAINER, "py-6 md:py-8", className)}>{children}</div>;
+}
+
+/** Pita judul halaman: tombol kembali, judul, keterangan, lalu aksi di kanan. */
 export function Header({
   title,
   subtitle,
   onBack,
   right,
-  children,
-  big,
 }: {
   title: string;
   subtitle?: string | undefined;
   onBack?: () => void | undefined;
   right?: ReactNode | undefined;
-  children?: ReactNode | undefined;
-  big?: boolean | undefined;
 }) {
   return (
-    <header className="bg-header rounded-b-[28px] px-5 pb-6 pt-[max(env(safe-area-inset-top),20px)] text-primary-foreground md:px-8 md:pb-7 lg:rounded-none lg:border-b lg:border-border lg:bg-card lg:[background-image:none] lg:py-5 lg:text-foreground">
-      <div className="flex items-center gap-3 pt-1 lg:pt-0">
+    <div className="border-b border-border bg-card">
+      <div className={cn(CONTAINER, "py-5 md:py-6")}>
         {onBack && (
           <button
-            aria-label="Kembali"
             onClick={onBack}
-            className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-foreground/15 hover:bg-primary-foreground/25 lg:bg-muted lg:text-foreground lg:hover:bg-muted/80"
+            className="-ml-1 mb-2 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-sm font-semibold text-primary hover:underline"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4 w-4" /> Kembali
           </button>
         )}
-        <div className="min-w-0 flex-1">
-          {subtitle && big && (
-            <p className="text-sm font-medium text-primary-foreground/90 lg:text-muted-foreground">
-              {subtitle}
-            </p>
-          )}
-          <h1
-            className={cn(
-              "break-words font-extrabold leading-tight tracking-tight",
-              big ? "mt-0.5 text-2xl md:text-[26px]" : "text-xl md:text-2xl",
-            )}
-          >
-            {title}
-          </h1>
-          {subtitle && !big && (
-            <p className="mt-0.5 text-sm font-medium text-primary-foreground/90 lg:text-muted-foreground">
-              {subtitle}
-            </p>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="break-words text-xl font-extrabold leading-tight tracking-tight text-foreground md:text-[26px]">
+              {title}
+            </h1>
+            {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+          </div>
+          {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
         </div>
-        {right}
       </div>
-      {children}
-    </header>
+    </div>
   );
 }
 
-export function BottomNav() {
-  const { screen, replace } = useStore();
-  const items = [
-    { name: "home", label: "Beranda", icon: Home },
-    { name: "kanban", label: "Lamaran", icon: Columns3 },
-    { name: "radar", label: "Radar", icon: Radar },
-    { name: "dashboard", label: "Dasbor", icon: BarChart3 },
-  ] as const;
+/** Kartu dengan baris judul, dipakai sebagai blok utama di semua halaman. */
+export function Panel({
+  title,
+  right,
+  children,
+  flush,
+  className,
+}: {
+  title: string;
+  right?: ReactNode | undefined;
+  children: ReactNode;
+  /** true bila isi berupa daftar/tabel yang menempel ke tepi kartu. */
+  flush?: boolean | undefined;
+  className?: string | undefined;
+}) {
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <div className="mx-auto grid max-w-xl grid-cols-4">
-        {items.map((it) => {
-          const active = screen.name === it.name;
-          return (
+    <section className={cn("rounded-lg border border-border bg-card shadow-card", className)}>
+      <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5 md:px-5">
+        <h2 className="text-base font-bold text-foreground">{title}</h2>
+        {right}
+      </div>
+      <div className={cn(!flush && "p-4 md:p-5")}>{children}</div>
+    </section>
+  );
+}
+
+/** Deretan angka ringkasan dalam satu kartu bersekat. */
+export function StatStrip({
+  label,
+  items,
+}: {
+  label: string;
+  items: { label: string; value: ReactNode; note?: string | undefined }[];
+}) {
+  return (
+    <section
+      aria-label={label}
+      className={cn(
+        "grid gap-px overflow-hidden rounded-lg border border-border bg-border shadow-card",
+        items.length === 3 ? "sm:grid-cols-3" : "grid-cols-2 lg:grid-cols-4",
+      )}
+    >
+      {items.map((it) => (
+        <div key={it.label} className="bg-card px-4 py-4 md:px-5">
+          <p className="text-sm text-muted-foreground">{it.label}</p>
+          <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground md:text-[28px]">
+            {it.value}
+          </p>
+          {it.note && <p className="mt-0.5 text-xs text-muted-foreground">{it.note}</p>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export interface NavItem {
+  name: Screen["name"];
+  label: string;
+  /** Label pendek untuk menu bawah di HP. */
+  short?: string | undefined;
+  icon: typeof Home;
+  badge?: number | null | undefined;
+  active: boolean;
+  onClick: () => void;
+}
+
+export function Brand({ light }: { light?: boolean | undefined }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <img
+        src="/logo-jobflow.svg"
+        alt="Logo JobFlow"
+        className={cn(
+          "h-11 w-11 shrink-0 rounded-lg",
+          light && "ring-2 ring-primary-foreground/40",
+        )}
+      />
+      <div className="min-w-0">
+        <p
+          className={cn(
+            "truncate text-lg font-extrabold leading-tight tracking-tight",
+            light ? "text-primary-foreground" : "text-foreground",
+          )}
+        >
+          {SITE_CONFIG.name}
+        </p>
+        <p
+          className={cn(
+            "truncate text-xs font-medium",
+            light ? "text-primary-foreground/85" : "text-muted-foreground",
+          )}
+        >
+          {SITE_CONFIG.legalName}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function SiteFooter({ className }: { className?: string | undefined }) {
+  return (
+    <footer className={cn("bg-header border-b-0! text-primary-foreground", className)}>
+      <div className={cn(CONTAINER, "flex flex-col gap-5 py-7 md:flex-row md:justify-between")}>
+        <Brand light />
+        <div className="space-y-1.5 text-sm text-primary-foreground/85">
+          <p className="flex items-start gap-2">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> {SITE_CONFIG.contact.address.full}
+          </p>
+          <p className="flex items-start gap-2">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0" /> {SITE_CONFIG.contact.workingHours}
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/**
+ * Kerangka portal untuk Siswa dan Guru BKK:
+ * - Laptop: baris identitas, menu utama mendatar, isi, footer.
+ * - HP: baris identitas, lalu menu bawah (siswa) atau menu geser (Guru BKK).
+ */
+export function PortalShell({
+  nav,
+  navLabel,
+  mobileNav,
+  userName,
+  userMeta,
+  userMenu,
+  action,
+  logoutTitle,
+  logoutText,
+  children,
+}: {
+  nav: NavItem[];
+  navLabel: string;
+  mobileNav: "bottom" | "scroll" | "none";
+  userName: string;
+  userMeta: string;
+  userMenu: { label: string; onClick: () => void }[];
+  action?: ReactNode | undefined;
+  logoutTitle: string;
+  logoutText: string;
+  children: ReactNode;
+}) {
+  const { logout } = useStore();
+  const [confirmOut, setConfirmOut] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const activeName = nav.find((it) => it.active)?.name;
+  // Di HP menu Guru BKK bisa digeser; pastikan menu yang aktif selalu terlihat
+  useEffect(() => {
+    const row = navRef.current?.firstElementChild;
+    const tab = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && tab) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+  }, [activeName]);
+  const initials = userName
+    .split(" ")
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background font-sans">
+      <header className="relative z-40 bg-card">
+        <div className={cn(CONTAINER, "flex items-center justify-between gap-3 py-3")}>
+          <Brand />
+          <div className="flex shrink-0 items-center gap-3">
+            {action}
+            <Menu
+              label="Menu akun"
+              items={[
+                ...userMenu,
+                { label: "Keluar", danger: true, onClick: () => setConfirmOut(true) },
+              ]}
+              trigger={
+                <>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-extrabold text-primary">
+                    {initials}
+                  </span>
+                  <span className="hidden min-w-0 max-w-[320px] text-left md:block">
+                    <span className="block truncate text-sm font-bold text-foreground">
+                      {userName}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">{userMeta}</span>
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </>
+              }
+            />
+          </div>
+        </div>
+      </header>
+
+      <nav
+        ref={navRef}
+        aria-label={navLabel}
+        className={cn(
+          "sticky top-0 z-30 border-b-4 border-chart-2 bg-primary",
+          mobileNav !== "scroll" && "hidden lg:block",
+        )}
+      >
+        <div className="no-scrollbar mx-auto flex w-full max-w-[1240px] overflow-x-auto px-2 md:px-5">
+          {nav.map((it) => (
             <button
               key={it.name}
-              onClick={() => replace({ name: it.name })}
-              aria-current={active ? "page" : undefined}
+              onClick={it.onClick}
+              aria-current={it.active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-1 py-2.5 text-xs font-semibold",
-                active ? "text-primary" : "text-muted-foreground",
+                "inline-flex h-12 shrink-0 items-center gap-2 px-3 text-sm font-semibold text-primary-foreground transition-colors",
+                it.active ? "bg-primary-foreground/20" : "hover:bg-primary-foreground/10",
               )}
             >
-              <span
-                className={cn(
-                  "grid h-8 w-14 place-items-center rounded-full",
-                  active && "bg-primary-soft",
-                )}
-              >
-                <it.icon className="h-5 w-5" />
-              </span>
+              <it.icon className="h-4 w-4 shrink-0" />
               {it.label}
+              {!!it.badge && (
+                <span className="rounded-full bg-primary-foreground px-1.5 text-xs font-bold tabular-nums text-primary">
+                  {it.badge}
+                </span>
+              )}
             </button>
-          );
-        })}
-      </div>
-    </nav>
+          ))}
+        </div>
+      </nav>
+      {mobileNav !== "scroll" && <div className="h-1 bg-chart-2 lg:hidden" />}
+
+      <main className="flex-1">{children}</main>
+
+      <SiteFooter className={cn(mobileNav !== "scroll" && "hidden lg:block")} />
+
+      {mobileNav === "bottom" && (
+        <>
+          <div className="h-20 lg:hidden" />
+          <nav
+            aria-label={navLabel}
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+          >
+            <div className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col">
+              {nav.map((it) => (
+                <button
+                  key={it.name}
+                  onClick={it.onClick}
+                  aria-current={it.active ? "page" : undefined}
+                  className={cn(
+                    "flex flex-col items-center gap-1 border-t-[3px] py-2.5 text-xs font-semibold",
+                    it.active
+                      ? "border-primary text-primary"
+                      : "border-transparent text-muted-foreground",
+                  )}
+                >
+                  <it.icon className="h-5 w-5" />
+                  {it.short ?? it.label}
+                </button>
+              ))}
+            </div>
+          </nav>
+        </>
+      )}
+
+      <Modal
+        open={confirmOut}
+        onClose={() => setConfirmOut(false)}
+        title={logoutTitle}
+        footer={
+          <>
+            <Btn variant="outline" onClick={() => setConfirmOut(false)}>
+              Batal
+            </Btn>
+            <Btn
+              variant="danger"
+              onClick={() => {
+                setConfirmOut(false);
+                void logout().then(() => toast("Anda telah keluar"));
+              }}
+            >
+              Keluar
+            </Btn>
+          </>
+        }
+      >
+        {logoutText}
+      </Modal>
+    </div>
   );
 }
 
@@ -396,7 +634,7 @@ function StudentProfileSheet() {
       onClose={() => setProfileSheetOpen(false)}
       title="Profil, Pustaka CV & Keamanan"
     >
-      <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
         {(
           [
             ["profile", "Profil"],
@@ -422,7 +660,7 @@ function StudentProfileSheet() {
 
       {tab === "profile" && (
         <form onSubmit={saveProfile} className="space-y-3.5">
-          <div className="flex items-center gap-2 rounded-xl bg-primary-soft px-3.5 py-2.5 text-xs font-bold text-primary">
+          <div className="flex items-center gap-2 rounded-lg bg-primary-soft px-3.5 py-2.5 text-xs font-bold text-primary">
             <Building2 className="h-4 w-4 shrink-0" /> {SCHOOL_NAME} (Terkunci Eksklusif)
           </div>
           <Field label="Nama lengkap *">
@@ -477,7 +715,7 @@ function StudentProfileSheet() {
             }}
           />
           {cvs.length === 0 ? (
-            <div className="rounded-xl border-2 border-dashed border-input p-5 text-center text-sm text-muted-foreground">
+            <div className="rounded-lg border-2 border-dashed border-input p-5 text-center text-sm text-muted-foreground">
               Belum ada CV PDF tersimpan. Unggah CV kamu agar bisa dilampirkan cepat ke berbagai
               lamaran.
             </div>
@@ -486,7 +724,7 @@ function StudentProfileSheet() {
               {cvs.map((c) => (
                 <div
                   key={c.id ?? c.name}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"
+                  className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
                 >
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-danger-soft text-danger-foreground">
                     <FileText className="h-5 w-5" />
@@ -534,7 +772,7 @@ function StudentProfileSheet() {
 
       {tab === "security" && (
         <form onSubmit={savePw} className="space-y-3.5">
-          <div className="flex items-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 rounded-lg bg-muted px-3.5 py-2.5 text-xs text-muted-foreground">
             <KeyRound className="h-4 w-4 shrink-0 text-primary" />
             Ubah kata sandi akun <strong className="text-foreground">{user?.email}</strong>
           </div>
@@ -589,158 +827,52 @@ function StudentProfileSheet() {
   );
 }
 
-/**
- * Shell responsif Portal Siswa:
- * - Desktop (>= lg): Sidebar kiri permanen ala Web App modern + konten penuh.
- * - Mobile (< lg): Layout ringkas + BottomNav di bawah.
- */
 export function StudentShell({ children }: { children: ReactNode }) {
-  const { screen, replace, go, user, apps, now, logout, setProfileSheetOpen } = useStore();
-  const [confirmOut, setConfirmOut] = useState(false);
-
+  const { screen, go, user, apps, now, setProfileSheetOpen } = useStore();
   const upcomingCount = apps.flatMap((a) => a.schedules).filter((s) => s.at > now).length;
+  const inKanban = ["kanban", "detail", "form"].includes(screen.name);
 
-  const navItems = [
-    { name: "home" as const, label: "Beranda", icon: Home, badge: null as number | null },
-    { name: "kanban" as const, label: "Lamaran", icon: Columns3, badge: apps.length || null },
-    { name: "radar" as const, label: "Radar Tenggat", icon: Radar, badge: upcomingCount || null },
-    {
-      name: "dashboard" as const,
-      label: "Dasbor Analitik",
-      icon: BarChart3,
-      badge: null as number | null,
-    },
-  ];
-
-  const showBottomNav = ["home", "kanban", "radar", "dashboard"].includes(screen.name);
-  const initials = (user?.name ?? "S")
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+  const item = (
+    name: "home" | "kanban" | "radar" | "dashboard",
+    label: string,
+    icon: typeof Home,
+    extra?: { short?: string; badge?: number },
+  ): NavItem => ({
+    name,
+    label,
+    icon,
+    ...extra,
+    active: name === "kanban" ? inKanban : screen.name === name,
+    onClick: () => go({ name }),
+  });
 
   return (
-    <div className="min-h-screen bg-background font-sans lg:flex">
-      {/* Sidebar Desktop */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-card xl:w-72">
-        <div className="flex items-center gap-3 border-b border-border px-5 py-5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <Briefcase className="h-5 w-5" strokeWidth={2.4} />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-lg font-extrabold leading-none tracking-tight text-foreground">
-              {SITE_CONFIG.name}
-            </p>
-            <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">
-              {SCHOOL_SHORT_NAME}
-            </p>
-          </div>
-        </div>
-
-        <div className="px-4 pt-4">
-          <Btn className="w-full" size="sm" onClick={() => go({ name: "form" })}>
-            <Plus className="h-4 w-4" /> Catat Lamaran Baru
+    <>
+      <PortalShell
+        navLabel="Navigasi utama"
+        // Form lamaran punya tombol simpan yang menempel di bawah layar HP
+        mobileNav={screen.name === "form" || screen.name === "detail" ? "none" : "bottom"}
+        nav={[
+          item("home", "Beranda", Home),
+          item("kanban", "Lamaran", Columns3, { badge: apps.length }),
+          item("radar", "Radar Tenggat", Radar, { short: "Radar", badge: upcomingCount }),
+          item("dashboard", "Dasbor Analitik", BarChart3, { short: "Dasbor" }),
+        ]}
+        userName={user?.name ?? "Siswa"}
+        userMeta={`${user?.studentStatus ?? "Kelas XII"} · ${user?.major ?? SCHOOL_SHORT_NAME}`}
+        userMenu={[{ label: "Profil & CV", onClick: () => setProfileSheetOpen(true) }]}
+        action={
+          <Btn size="sm" onClick={() => go({ name: "form" })} className="hidden lg:inline-flex">
+            <Plus className="h-4 w-4" /> Catat Lamaran
           </Btn>
-        </div>
-
-        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Navigasi utama">
-          {navItems.map((it) => {
-            const active =
-              screen.name === it.name ||
-              (it.name === "kanban" && (screen.name === "detail" || screen.name === "form"));
-            return (
-              <button
-                key={it.name}
-                onClick={() => replace({ name: it.name })}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
-                  active
-                    ? "bg-primary-soft text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <it.icon className="h-5 w-5 shrink-0" />
-                <span className="flex-1 text-left">{it.label}</span>
-                {it.badge !== null && (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] font-bold",
-                      active ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
-                    )}
-                  >
-                    {it.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-border p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-muted/70 p-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-xs font-extrabold text-primary-foreground">
-              {initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-foreground">{user?.name ?? "Siswa"}</p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {user?.studentStatus ?? "Kelas XII"} · {user?.major ?? SCHOOL_SHORT_NAME}
-              </p>
-            </div>
-          </div>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setProfileSheetOpen(true)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground hover:border-primary hover:text-primary"
-            >
-              <UserRound className="h-3.5 w-3.5" /> Profil & CV
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmOut(true)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-danger-foreground hover:border-destructive hover:bg-danger-soft"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Keluar
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Area Konten Utama */}
-      <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-[1360px]">{children}</div>
-        {showBottomNav && <BottomNav />}
-      </div>
-
-      <StudentProfileSheet />
-
-      <Modal
-        open={confirmOut}
-        onClose={() => setConfirmOut(false)}
-        title={`Keluar dari ${SITE_CONFIG.name}?`}
-        footer={
-          <>
-            <Btn variant="outline" onClick={() => setConfirmOut(false)}>
-              Batal
-            </Btn>
-            <Btn
-              variant="danger"
-              onClick={() => {
-                setConfirmOut(false);
-                void logout().then(() => toast("Anda telah keluar"));
-              }}
-            >
-              Keluar
-            </Btn>
-          </>
         }
+        logoutTitle={`Keluar dari ${SITE_CONFIG.name}?`}
+        logoutText="Anda perlu masuk kembali untuk melihat lamaran Anda."
       >
-        Anda perlu masuk kembali untuk melihat lamaran Anda.
-      </Modal>
-    </div>
+        {children}
+      </PortalShell>
+      <StudentProfileSheet />
+    </>
   );
 }
 
@@ -775,7 +907,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-[380px] rounded-2xl bg-card p-5 shadow-xl"
+        className="w-full max-w-[380px] rounded-lg bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-foreground">{title}</h2>
@@ -815,7 +947,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[88vh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl bg-card p-5 pb-8 animate-sheet md:max-w-xl md:rounded-3xl md:p-6"
+        className="max-h-[88vh] w-full max-w-[460px] overflow-y-auto rounded-t-xl bg-card p-5 pb-8 animate-sheet md:max-w-xl md:rounded-lg md:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border md:hidden" />
@@ -837,11 +969,12 @@ export function Sheet({
 
 export function Menu({
   items,
-  light,
+  trigger,
   label = "Menu",
 }: {
   items: { label: string; onClick: () => void; danger?: boolean | undefined }[];
-  light?: boolean | undefined;
+  /** Isi tombol; bawaan: ikon titik tiga. */
+  trigger?: ReactNode | undefined;
   label?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -856,18 +989,18 @@ export function Menu({
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
       <button
         aria-label={label}
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         className={cn(
-          "grid h-9 w-9 place-items-center rounded-full",
-          light
-            ? "bg-primary-foreground/15 text-primary-foreground lg:bg-muted lg:text-foreground lg:hover:bg-muted/80"
-            : "text-foreground hover:bg-muted",
+          trigger
+            ? "flex items-center gap-2.5 rounded-lg p-1 hover:bg-muted"
+            : "grid h-9 w-9 place-items-center rounded-lg text-foreground hover:bg-muted",
         )}
       >
-        <MoreVertical className="h-5 w-5" />
+        {trigger ?? <MoreVertical className="h-5 w-5" />}
       </button>
       {open && (
-        <div className="absolute right-0 top-10 z-40 min-w-[190px] overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl">
+        <div className="absolute right-0 top-full z-40 mt-1 min-w-[190px] overflow-hidden rounded-lg border border-border bg-card py-1 shadow-xl">
           {items.map((it) => (
             <button
               key={it.label}
@@ -891,24 +1024,9 @@ export function Menu({
 
 export function Empty({ text, icon }: { text: string; icon?: ReactNode | undefined }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-border bg-card px-4 py-8 text-center text-sm font-medium text-muted-foreground">
+    <div className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border bg-card px-4 py-8 text-center text-sm font-medium text-muted-foreground">
       {icon}
       {text}
-    </div>
-  );
-}
-
-export function SectionTitle({
-  children,
-  right,
-}: {
-  children: ReactNode;
-  right?: ReactNode | undefined;
-}) {
-  return (
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-base font-bold text-foreground">{children}</h2>
-      {right}
     </div>
   );
 }

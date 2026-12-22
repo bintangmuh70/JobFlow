@@ -5,17 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design system definition.
- *
- * The @theme inline block maps CSS custom properties to Tailwind utility
- * classes (e.g. --color-primary -> bg-primary, text-primary).
- *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
- *
- * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
- * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ * Tema JobFlow: biru pendidikan + aksen emas.
+ * Semua warna memakai format oklch.
  */
 
 @theme inline {
@@ -81,22 +72,22 @@
 }
 
 :root {
-  --radius: 1rem;
-  --background: oklch(0.984 0.003 247.858);
+  --radius: 0.625rem;
+  --background: oklch(0.975 0.006 255);
   --foreground: oklch(0.208 0.042 265.755);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.208 0.042 265.755);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.208 0.042 265.755);
-  --primary: oklch(0.379 0.146 265.5);
+  --primary: oklch(0.437 0.151 256);
   --primary-foreground: oklch(1 0 0);
-  --primary-soft: oklch(0.93 0.035 265);
-  --secondary: oklch(0.93 0.035 265);
-  --secondary-foreground: oklch(0.32 0.13 265.5);
+  --primary-soft: oklch(0.93 0.035 255);
+  --secondary: oklch(0.93 0.03 255);
+  --secondary-foreground: oklch(0.36 0.13 256);
   --muted: oklch(0.945 0.01 255);
   --muted-foreground: oklch(0.446 0.043 257.3);
-  --accent: oklch(0.93 0.035 265);
-  --accent-foreground: oklch(0.32 0.13 265.5);
+  --accent: oklch(0.95 0.06 88);
+  --accent-foreground: oklch(0.42 0.09 75);
   --destructive: oklch(0.505 0.19 27.5);
   --destructive-foreground: oklch(1 0 0);
   --warning: oklch(0.78 0.16 70);
@@ -115,24 +106,24 @@
   --accepted: oklch(0.42 0.11 158);
   --disabled: oklch(0.88 0.01 255);
   --disabled-foreground: oklch(0.37 0.035 257);
-  --border: oklch(0.88 0.015 255);
+  --border: oklch(0.89 0.018 255);
   --input: oklch(0.6 0.03 257);
-  --ring: oklch(0.379 0.146 265.5);
-  --shadow-card: 0 1px 3px oklch(0.2 0.04 265 / 0.08), 0 1px 2px oklch(0.2 0.04 265 / 0.05);
-  --gradient-header: linear-gradient(160deg, oklch(0.379 0.146 265.5), oklch(0.3 0.12 266));
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --ring: oklch(0.437 0.151 256);
+  --shadow-card: 0 2px 8px oklch(0.3 0.09 256 / 0.09);
+  --gradient-header: linear-gradient(135deg, oklch(0.437 0.151 256), oklch(0.31 0.115 260));
+  --chart-1: oklch(0.437 0.151 256);
+  --chart-2: oklch(0.79 0.155 80);
+  --chart-3: oklch(0.6 0.118 184.704);
+  --chart-4: oklch(0.55 0.13 150);
+  --chart-5: oklch(0.6 0.18 30);
   --sidebar: oklch(0.984 0.003 247.858);
   --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
+  --sidebar-primary: oklch(0.437 0.151 256);
   --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
+  --sidebar-accent: oklch(0.95 0.06 88);
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --sidebar-ring: oklch(0.437 0.151 256);
 }
 
 .dark {
@@ -171,10 +162,7 @@
 }
 
 @layer base {
-  * {
-    border-color: var(--color-border);
-  }
-
+  * { border-color: var(--color-border); }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
@@ -183,68 +171,36 @@
 
 @utility bg-header {
   background-image: var(--gradient-header);
+  border-bottom: 4px solid oklch(0.81 0.155 80);
 }
-@utility shadow-card {
-  box-shadow: var(--shadow-card);
-}
+@utility shadow-card { box-shadow: var(--shadow-card); }
 @utility no-scrollbar {
   scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  &::-webkit-scrollbar { display: none; }
 }
 @keyframes sheet-up {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 @keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-@utility animate-sheet {
-  animation: sheet-up 0.25s ease-out;
-}
-@utility animate-fade {
-  animation: fade-in 0.2s ease-out;
-}
+@utility animate-sheet { animation: sheet-up 0.25s ease-out; }
+@utility animate-fade { animation: fade-in 0.2s ease-out; }
 @keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes float-y {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 }
-@utility animate-fade-up {
-  animation: fade-up 0.5s ease-out both;
-}
-@utility animate-float {
-  animation: float-y 5s ease-in-out infinite;
-}
+@utility animate-fade-up { animation: fade-up 0.5s ease-out both; }
+@utility animate-float { animation: float-y 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-float,
   .animate-sheet,
-  .animate-fade {
-    animation: none;
-  }
+  .animate-fade { animation: none; }
 }

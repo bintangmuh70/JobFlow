@@ -32,7 +32,7 @@ export interface Account {
   school: string;
   major?: string | undefined; // jurusan (siswa)
   studentStatus?: string | undefined; // Kelas XII / Alumni (siswa)
-  nip?: string | undefined; // Guru BK
+  nip?: string | undefined; // Guru BKK
   phone?: string | undefined;
 }
 export interface Application {
@@ -126,6 +126,23 @@ export function businessDaysBetween(from: Date, to: Date) {
   }
   return n;
 }
+
+/** Jumlah hari kerja tanpa kabar sebelum siswa disarankan melakukan follow-up. */
+export const FOLLOW_UP_DAYS = 7;
+
+/**
+ * Lamaran Applied yang sudah cukup lama tanpa kabar dan belum ditandai follow-up.
+ * Dihitung dari tanggal melamar, bukan dari waktu data dicatat atau diubah. Jadwal seleksi
+ * dianggap sebagai kabar dari perusahaan, sehingga hitungannya mulai lagi dari jadwal terakhir.
+ */
+export function needsFollowUp(a: Application, now: Date): boolean {
+  if (a.status !== "applied" || a.followedUp) return false;
+  const lastNews = new Date(
+    Math.max(a.appliedDate.getTime(), ...a.schedules.map((s) => s.at.getTime())),
+  );
+  return businessDaysBetween(lastNews, now) >= FOLLOW_UP_DAYS;
+}
+
 export function subBusinessDays(date: Date, n: number) {
   const d = new Date(date);
   while (n > 0) {
@@ -163,7 +180,7 @@ export const countByStatus = (apps: Application[]) =>
     number
   >;
 
-/** Tahap karier terjauh seorang siswa, dipakai Guru BK untuk memantau progres. */
+/** Tahap karier terjauh seorang siswa, dipakai Guru BKK untuk memantau progres. */
 export type Stage = "none" | "searching" | "interview" | "offer" | "accepted";
 export const STAGES: Stage[] = ["none", "searching", "interview", "offer", "accepted"];
 export const STAGE_LABEL: Record<Stage, string> = {
@@ -211,7 +228,7 @@ export function authenticate(
   if (acc.role !== role)
     return {
       ok: false,
-      error: `Akun ini terdaftar sebagai ${acc.role === "siswa" ? "Siswa" : "Guru BK"}. Pilih peran yang sesuai.`,
+      error: `Akun ini terdaftar sebagai ${acc.role === "siswa" ? "Siswa" : "Guru BKK"}. Pilih peran yang sesuai.`,
     };
   return { ok: true, account: acc };
 }
@@ -412,7 +429,7 @@ export function seed(now = new Date()): Application[] {
   ];
 }
 
-/** Lamaran dummy teman sekelas, hanya untuk pemantauan Guru BK. */
+/** Lamaran dummy teman sekelas, hanya untuk pemantauan Guru BKK. */
 export function seedClassmates(now = new Date()): Application[] {
   const day = (m: number, d: number) => new Date(2026, m, d, 9);
   const recent = (days: number) => new Date(now.getTime() - days * 86400000);

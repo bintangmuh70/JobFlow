@@ -215,7 +215,7 @@ export async function signInWithSupabase(
     await supabase.auth.signOut();
     return {
       ok: false,
-      error: `Akun ini terdaftar sebagai ${profile.role === "siswa" ? "Siswa" : "Guru BK"}. Pilih peran yang sesuai.`,
+      error: `Akun ini terdaftar sebagai ${profile.role === "siswa" ? "Siswa" : "Guru BKK"}. Pilih peran yang sesuai.`,
     };
   }
 
@@ -227,7 +227,7 @@ export async function verifyRegistrationCode(code: string): Promise<boolean> {
   if (!cleaned) return false;
   const { data, error } = await supabase.rpc("verify_registration_code", { input_code: cleaned });
   if (error) {
-    throw new Error("Gagal memverifikasi kode akses sekolah. Hubungi Guru BK.");
+    throw new Error("Gagal memverifikasi kode akses sekolah. Hubungi Guru BKK.");
   }
   return Boolean(data);
 }
@@ -276,7 +276,7 @@ export async function signUpStudent(input: {
     if (!validCode) {
       return {
         ok: false,
-        error: "Kode akses SMKN 53 Jakarta tidak valid. Hubungi Guru BK untuk kode terbaru.",
+        error: "Kode akses SMKN 53 Jakarta tidak valid. Hubungi Guru BKK untuk kode terbaru.",
       };
     }
   } catch (err) {
