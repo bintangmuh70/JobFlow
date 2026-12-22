@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LogOut,
   Users,
   LayoutDashboard,
   LineChart,
@@ -15,14 +14,28 @@ import {
   MessageSquareText,
   MapPin,
   Calendar,
-  Briefcase,
   KeyRound,
   Copy,
   Building2,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { toast } from "sonner";
-import { Header, Card, Btn, Field, Input, Select, StatusBadge, Empty, Modal } from "./ui";
+import {
+  Header,
+  Card,
+  Btn,
+  Field,
+  Input,
+  Select,
+  StatusBadge,
+  Empty,
+  Modal,
+  PageBody,
+  Panel,
+  PortalShell,
+  StatStrip,
+  type NavItem,
+} from "./ui";
 import { useStore } from "./store";
 import {
   STATUSES,
@@ -32,12 +45,14 @@ import {
   fmtDate,
   furthestStage,
   placementStats,
+  type Account,
+  type Application,
   type Stage,
   type Status,
 } from "./data";
 import { downloadCsv } from "./calendar";
-import { SCHOOL_NAME, SCHOOL_SHORT_NAME, SITE_CONFIG, STUDENT_STATUSES } from "@/lib/constants";
-import { cn } from "@/lib/utils";
+import { SCHOOL_NAME, SITE_CONFIG, STUDENT_STATUSES } from "@/lib/constants";
+import { cn, copyText } from "@/lib/utils";
 
 const STAGE_PILL: Record<Stage, string> = {
   none: "bg-muted text-muted-foreground",
@@ -56,18 +71,18 @@ const STAGE_DOT: Record<Stage, string> = {
 };
 
 const BAR_COLORS: Record<Status, string> = {
-  applied: "#3b82f6",
-  screening: "#06b6d4",
-  interview: "#f59e0b",
-  offer: "#10b981",
-  accepted: "#4f46e5",
-  rejected: "#ef4444",
+  applied: "var(--info-foreground)",
+  screening: "var(--screening)",
+  interview: "var(--warning)",
+  offer: "var(--success)",
+  accepted: "var(--accepted)",
+  rejected: "var(--destructive)",
 };
 
 const GURU_PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "gb-dashboard": { title: "Dasbor Monitoring", subtitle: `Ringkasan karier siswa ${SCHOOL_NAME}` },
   "gb-students": { title: "Data Siswa Binaan", subtitle: `Daftar siswa & alumni ${SCHOOL_NAME}` },
-  "gb-student": { title: "Detail Siswa", subtitle: `Progres lamaran & catatan bimbingan BK` },
+  "gb-student": { title: "Detail Siswa", subtitle: `Progres lamaran & catatan bimbingan BKK` },
   "gb-progress": {
     title: "Progres Lamaran",
     subtitle: "Pantau seluruh lamaran berdasarkan tahapan seleksi",
@@ -78,42 +93,13 @@ const GURU_PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "gb-profile": {
     title: "Profil & Kode Akses",
-    subtitle: "Kelola profil Guru BK dan kode pendaftaran SMKN 53",
+    subtitle: "Kelola profil Guru BKK dan kode pendaftaran SMKN 53",
   },
 };
 
 export function GuruShell({ children }: { children: ReactNode }) {
-  const { user, logout, screen, replace, refreshWorkspace, students } = useStore();
-  const [confirmOut, setConfirmOut] = useState(false);
+  const { user, screen, go, refreshWorkspace, students } = useStore();
   const [refreshing, setRefreshing] = useState(false);
-
-  const navItems = [
-    {
-      name: "gb-dashboard" as const,
-      label: "Dasbor",
-      icon: LayoutDashboard,
-      badge: null as number | null,
-    },
-    {
-      name: "gb-students" as const,
-      label: "Data Siswa",
-      icon: Users,
-      badge: students.length || null,
-    },
-    {
-      name: "gb-progress" as const,
-      label: "Progres Lamaran",
-      icon: LineChart,
-      badge: null as number | null,
-    },
-    { name: "gb-stats" as const, label: "Statistik", icon: PieChart, badge: null as number | null },
-    {
-      name: "gb-profile" as const,
-      label: "Profil & Kode",
-      icon: UserRound,
-      badge: null as number | null,
-    },
-  ];
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -123,174 +109,81 @@ export function GuruShell({ children }: { children: ReactNode }) {
   };
 
   const pageMeta = GURU_PAGE_META[screen.name] ?? GURU_PAGE_META["gb-dashboard"]!;
-  const initials = (user?.name ?? "BK")
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+
+  const item = (
+    name: "gb-dashboard" | "gb-students" | "gb-progress" | "gb-stats" | "gb-profile",
+    label: string,
+    icon: typeof Users,
+    badge?: number,
+  ): NavItem => ({
+    name,
+    label,
+    icon,
+    badge,
+    active: screen.name === name || (name === "gb-students" && screen.name === "gb-student"),
+    onClick: () => go({ name }),
+  });
 
   return (
-    <div className="min-h-screen bg-background font-sans lg:flex">
-      {/* Sidebar Desktop Guru BK */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-card xl:w-72">
-        <div className="flex items-center gap-3 border-b border-border px-5 py-5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <Briefcase className="h-5 w-5" strokeWidth={2.4} />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-lg font-extrabold leading-none tracking-tight text-foreground">
-              {SITE_CONFIG.name} <span className="text-xs font-bold text-primary">BK</span>
-            </p>
-            <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">
-              {SCHOOL_SHORT_NAME}
-            </p>
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Navigasi Guru BK">
-          {navItems.map((item) => {
-            const active =
-              screen.name === item.name ||
-              (item.name === "gb-students" && screen.name === "gb-student");
-            return (
-              <button
-                key={item.name}
-                onClick={() => replace({ name: item.name })}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
-                  active
-                    ? "bg-primary-soft text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <item.icon className="h-5 w-5 shrink-0" />
-                <span className="flex-1 text-left">{item.label}</span>
-                {item.badge !== null && (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] font-bold",
-                      active ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
-                    )}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-border p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-muted/70 p-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-xs font-extrabold text-primary-foreground">
-              {initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-foreground">
-                {user?.name ?? "Guru BK"}
-              </p>
-              <p className="truncate text-[11px] text-muted-foreground">{SCHOOL_SHORT_NAME}</p>
-            </div>
-          </div>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => void handleRefresh()}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground hover:border-primary hover:text-primary"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} /> Segarkan
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmOut(true)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-danger-foreground hover:border-destructive hover:bg-danger-soft"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Keluar
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Area Konten Utama */}
-      <div className="min-w-0 flex-1 pb-12">
-        <div className="mx-auto w-full max-w-[1360px]">
-          <Header
-            title={pageMeta.title}
-            subtitle={pageMeta.subtitle}
-            right={
-              <div className="flex items-center gap-2">
-                <button
-                  aria-label="Segarkan data"
-                  onClick={() => void handleRefresh()}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-foreground/15 hover:bg-primary-foreground/25 lg:hidden"
-                >
-                  <RefreshCw className={cn("h-5 w-5", refreshing && "animate-spin")} />
-                </button>
-                <button
-                  aria-label="Keluar"
-                  onClick={() => setConfirmOut(true)}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-foreground/15 hover:bg-primary-foreground/25 lg:hidden"
-                >
-                  <LogOut className="h-5 w-5" />
-                </button>
-              </div>
-            }
-          >
-            {/* Navigasi pil khusus Mobile (< lg) */}
-            <nav className="mt-4 flex flex-wrap gap-2 lg:hidden">
-              {navItems.map((item) => {
-                const active =
-                  screen.name === item.name ||
-                  (item.name === "gb-students" && screen.name === "gb-student");
-                return (
-                  <button
-                    key={item.name}
-                    onClick={() => replace({ name: item.name })}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
-                      active
-                        ? "bg-primary-foreground text-primary"
-                        : "bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25",
-                    )}
-                  >
-                    <item.icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          </Header>
-
-          <main className="px-5 pt-6 md:px-8">{children}</main>
-        </div>
-      </div>
-
-      <Modal
-        open={confirmOut}
-        onClose={() => setConfirmOut(false)}
-        title={`Keluar dari Portal Guru ${SITE_CONFIG.name}?`}
-        footer={
-          <>
-            <Btn variant="outline" onClick={() => setConfirmOut(false)}>
-              Batal
-            </Btn>
-            <Btn
-              variant="danger"
-              onClick={() => {
-                setConfirmOut(false);
-                void logout().then(() => toast("Anda telah keluar"));
-              }}
-            >
-              Keluar
-            </Btn>
-          </>
+    <PortalShell
+      navLabel="Navigasi Guru BKK"
+      mobileNav="scroll"
+      nav={[
+        item("gb-dashboard", "Dasbor", LayoutDashboard),
+        item("gb-students", "Data Siswa", Users, students.length),
+        item("gb-progress", "Progres Lamaran", LineChart),
+        item("gb-stats", "Statistik", PieChart),
+        item("gb-profile", "Profil & Kode", UserRound),
+      ]}
+      userName={user?.name ?? "Guru BKK"}
+      userMeta="Guru BKK"
+      userMenu={[{ label: "Profil & Kode", onClick: () => go({ name: "gb-profile" }) }]}
+      logoutTitle={`Keluar dari Portal Guru ${SITE_CONFIG.name}?`}
+      logoutText="Anda harus masuk kembali untuk memantau data siswa."
+    >
+      <Header
+        title={pageMeta.title}
+        subtitle={pageMeta.subtitle}
+        right={
+          <Btn size="sm" variant="outline" onClick={() => void handleRefresh()}>
+            <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} /> Segarkan
+          </Btn>
         }
-      >
-        Anda harus masuk kembali untuk memantau data siswa.
-      </Modal>
-    </div>
+      />
+      <PageBody>{children}</PageBody>
+    </PortalShell>
+  );
+}
+
+/** Unduh daftar lamaran beserta identitas siswanya sebagai CSV. */
+function exportApplicationsCsv(filename: string, apps: Application[], students: Account[]) {
+  downloadCsv(
+    filename,
+    [
+      "Nama Siswa",
+      "Status Siswa",
+      "Jurusan",
+      "Email",
+      "Perusahaan",
+      "Posisi",
+      "Sumber",
+      "Status",
+      "Tanggal Melamar",
+    ],
+    apps.map((a) => {
+      const st = students.find((s) => s.id === a.studentId);
+      return [
+        st?.name ?? "-",
+        st?.studentStatus ?? "Kelas XII",
+        st?.major ?? "-",
+        st?.email ?? "-",
+        a.company,
+        a.position,
+        a.source,
+        STATUS_LABEL[a.status],
+        fmtDate(a.appliedDate),
+      ];
+    }),
   );
 }
 
@@ -308,34 +201,7 @@ export function GuruDashboard() {
   }));
 
   const exportSummary = () => {
-    downloadCsv(
-      "rekap-lamaran-smkn53-jakarta.csv",
-      [
-        "Nama Siswa",
-        "Status Siswa",
-        "Jurusan",
-        "Email",
-        "Perusahaan",
-        "Posisi",
-        "Sumber",
-        "Status",
-        "Tanggal Melamar",
-      ],
-      allApps.map((a) => {
-        const st = students.find((s) => s.id === a.studentId);
-        return [
-          st?.name ?? "-",
-          st?.studentStatus ?? "Kelas XII",
-          st?.major ?? "-",
-          st?.email ?? "-",
-          a.company,
-          a.position,
-          a.source,
-          STATUS_LABEL[a.status],
-          fmtDate(a.appliedDate),
-        ];
-      }),
-    );
+    exportApplicationsCsv("rekap-lamaran-smkn53-jakarta.csv", allApps, students);
     toast.success("Rekap lamaran (CSV) berhasil diunduh");
   };
 
@@ -353,46 +219,29 @@ export function GuruDashboard() {
         </Btn>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        <Card className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground">Total Siswa Binaan</span>
-          <span className="mt-1 text-2xl font-extrabold text-foreground">{students.length}</span>
-        </Card>
-        <Card className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground">
-            Total Lamaran Terkirim
-          </span>
-          <span className="mt-1 text-2xl font-extrabold text-foreground">{allApps.length}</span>
-        </Card>
-        <Card className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground">
-            Tahap Interview / Offering
-          </span>
-          <span className="mt-1 text-2xl font-extrabold text-primary">{interviewApps}</span>
-        </Card>
-        <Card className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground">Siswa Diterima Kerja</span>
-          <span className="mt-1 text-2xl font-extrabold text-success-foreground">
-            {ps.placed}{" "}
-            <span className="text-sm font-semibold text-muted-foreground">
-              ({ps.placementPct}%)
-            </span>
-          </span>
-        </Card>
-      </div>
+      <StatStrip
+        label="Ringkasan siswa binaan"
+        items={[
+          { label: "Total Siswa Binaan", value: students.length },
+          { label: "Total Lamaran Terkirim", value: allApps.length },
+          { label: "Tahap Interview / Offering", value: interviewApps },
+          {
+            label: "Siswa Diterima Kerja",
+            value: ps.placed,
+            note: `${ps.placementPct}% dari seluruh siswa`,
+          },
+        ]}
+      />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card>
-          <h3 className="mb-4 text-base font-bold text-foreground">
-            Distribusi Lamaran per Tahapan
-          </h3>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Panel title="Distribusi Lamaran per Tahapan">
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Bar dataKey="jumlah" name="Jumlah lamaran" radius={[8, 8, 0, 0]}>
+                <Bar dataKey="jumlah" name="Jumlah lamaran" radius={[4, 4, 0, 0]} maxBarSize={56}>
                   {chartData.map((entry) => (
                     <Cell key={entry.status} fill={BAR_COLORS[entry.status]} />
                   ))}
@@ -400,18 +249,17 @@ export function GuruDashboard() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </Card>
+        </Panel>
 
-        <Card>
-          <h3 className="mb-3 text-base font-bold text-foreground">Aktivitas Lamaran Terbaru</h3>
-          <div className="space-y-2">
+        <Panel title="Aktivitas Lamaran Terbaru" flush>
+          <div className="divide-y divide-border">
             {allApps.slice(0, 6).map((app) => {
               const student = students.find((s) => s.id === app.studentId);
               return (
                 <button
                   key={app.id}
                   onClick={() => go({ name: "gb-student", id: app.studentId })}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left transition-colors hover:border-primary"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted md:px-5"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-foreground">
@@ -426,9 +274,13 @@ export function GuruDashboard() {
                 </button>
               );
             })}
-            {allApps.length === 0 && <Empty text="Belum ada lamaran yang tercatat dari siswa." />}
+            {allApps.length === 0 && (
+              <p className="p-5 text-sm text-muted-foreground">
+                Belum ada lamaran yang tercatat dari siswa.
+              </p>
+            )}
           </div>
-        </Card>
+        </Panel>
       </div>
     </div>
   );
@@ -536,47 +388,66 @@ export function GuruStudents() {
         />
       </div>
 
-      <div className="space-y-2.5">
-        {filtered.map(({ student, apps, stage }) => (
-          <Card
-            key={student.id}
-            onClick={() => go({ name: "gb-student", id: student.id })}
-            className="flex flex-wrap items-center justify-between gap-3 hover:border-primary"
-          >
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-bold text-foreground">{student.name}</p>
-                <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                  {student.studentStatus ?? "Kelas XII"}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {student.major ?? "Umum"} · {student.email}
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {apps.length} lamaran
-              </span>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold",
-                  STAGE_PILL[stage],
-                )}
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
+        <table className="w-full text-left text-sm">
+          <thead className="hidden bg-primary-soft text-secondary-foreground md:table-header-group">
+            <tr>
+              {["Nama siswa", "Jurusan", "Status", "Lamaran", "Tahap terjauh"].map((h) => (
+                <th key={h} className="px-5 py-3 font-bold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {filtered.map(({ student, apps, stage }) => (
+              <tr
+                key={student.id}
+                onClick={() => go({ name: "gb-student", id: student.id })}
+                className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 p-4 hover:bg-muted md:table-row md:p-0"
               >
-                <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    stage === "accepted" ? "bg-primary-foreground" : STAGE_DOT[stage],
-                  )}
-                />
-                {STAGE_LABEL[stage]}
-              </span>
-            </div>
-          </Card>
-        ))}
+                <td className="w-full md:w-auto md:px-5 md:py-3">
+                  <button className="block text-left font-bold text-foreground hover:underline">
+                    {student.name}
+                  </button>
+                  <span className="block break-all text-xs text-muted-foreground">
+                    {student.email}
+                  </span>
+                </td>
+                <td className="w-full text-muted-foreground md:w-auto md:px-5 md:py-3">
+                  {student.major ?? "Umum"}
+                </td>
+                <td className="text-foreground md:px-5 md:py-3">
+                  {student.studentStatus ?? "Kelas XII"}
+                </td>
+                <td className="tabular-nums text-foreground md:px-5 md:py-3">
+                  {apps.length}
+                  <span className="md:hidden"> lamaran</span>
+                </td>
+                <td className="ml-auto md:px-5 md:py-3">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold",
+                      STAGE_PILL[stage],
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-2 w-2 rounded-full",
+                        stage === "accepted" ? "bg-primary-foreground" : STAGE_DOT[stage],
+                      )}
+                    />
+                    {STAGE_LABEL[stage]}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {filtered.length === 0 && (
-          <Empty text="Tidak ada siswa yang cocok dengan filter pencarian." />
+          <p className="p-6 text-center text-sm text-muted-foreground">
+            Tidak ada siswa yang cocok dengan filter pencarian.
+          </p>
         )}
       </div>
     </div>
@@ -625,7 +496,7 @@ export function GuruStudentDetail({ id }: { id: string }) {
         <ArrowLeft className="h-4 w-4" /> Kembali ke Data Siswa
       </button>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-5">
           <Card>
             <div className="flex flex-wrap items-center gap-2">
@@ -643,13 +514,10 @@ export function GuruStudentDetail({ id }: { id: string }) {
             </p>
           </Card>
 
-          <section>
-            <h2 className="mb-3 text-base font-bold text-foreground">
-              Daftar Lamaran ({apps.length})
-            </h2>
-            <div className="space-y-2.5">
+          <Panel title={`Daftar Lamaran (${apps.length})`} flush>
+            <div className="divide-y divide-border">
               {apps.map((a) => (
-                <Card key={a.id} className="space-y-2">
+                <div key={a.id} className="space-y-2 px-4 py-3.5 md:px-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-bold text-foreground">{a.company}</p>
@@ -666,19 +534,21 @@ export function GuruStudentDetail({ id }: { id: string }) {
                     </span>
                     <span>Sumber: {a.source}</span>
                   </div>
-                </Card>
+                </div>
               ))}
               {apps.length === 0 && (
-                <Empty text="Belum ada lamaran yang tercatat untuk siswa ini." />
+                <p className="p-5 text-sm text-muted-foreground">
+                  Belum ada lamaran yang tercatat untuk siswa ini.
+                </p>
               )}
             </div>
-          </section>
+          </Panel>
         </div>
 
         <Card className="h-fit space-y-4">
           <div className="flex items-center gap-2">
             <MessageSquareText className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-bold text-foreground">Catatan Bimbingan BK</h2>
+            <h2 className="text-base font-bold text-foreground">Catatan Bimbingan BKK</h2>
           </div>
           <p className="text-xs text-muted-foreground">
             Catatan yang dikirim akan langsung tampil di halaman beranda siswa ini.
@@ -689,7 +559,7 @@ export function GuruStudentDetail({ id }: { id: string }) {
               value={noteText}
               onChange={(e) => setNoteText(e.target.value)}
               placeholder={`Tulis saran atau tindak lanjut untuk ${student.name}…`}
-              className="w-full rounded-xl border border-input bg-card p-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25"
+              className="w-full rounded-lg border border-input bg-card p-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25"
             />
             <Btn type="submit" size="sm" disabled={sending || !noteText.trim()} className="w-full">
               <Send className="h-4 w-4" /> {sending ? "Mengirim…" : "Kirim catatan bimbingan"}
@@ -703,7 +573,7 @@ export function GuruStudentDetail({ id }: { id: string }) {
               </p>
             )}
             {notes.map((n) => (
-              <div key={n.id} className="rounded-xl bg-muted p-3">
+              <div key={n.id} className="rounded-lg bg-muted p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-foreground">{n.guruName}</span>
                   <div className="flex items-center gap-2">
@@ -758,71 +628,77 @@ export function GuruProgress() {
 
   const shown = activeStatus === "all" ? allApps : allApps.filter((a) => a.status === activeStatus);
 
+  const exportProgress = () => {
+    const suffix = activeStatus === "all" ? "" : `-${STATUS_LABEL[activeStatus].toLowerCase()}`;
+    exportApplicationsCsv(`progres-lamaran${suffix}-smkn53-jakarta.csv`, shown, students);
+    toast.success("Progres lamaran (CSV) berhasil diunduh");
+  };
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold text-foreground">Filter Berdasarkan Tahapan Seleksi</h2>
-        {activeStatus !== "all" && (
-          <Btn size="sm" variant="ghost" onClick={() => setActiveStatus("all")}>
-            Tampilkan semua
-          </Btn>
-        )}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {STATUSES.map((status) => {
-          const count = allApps.filter((a) => a.status === status).length;
+      <div role="group" aria-label="Filter tahapan seleksi" className="flex flex-wrap gap-2">
+        {(["all", ...STATUSES] as const).map((status) => {
           const selected = activeStatus === status;
+          const count =
+            status === "all" ? allApps.length : allApps.filter((a) => a.status === status).length;
           return (
-            <Card
+            <button
               key={status}
-              onClick={() => setActiveStatus(selected ? "all" : status)}
+              aria-pressed={selected}
+              onClick={() => setActiveStatus(status)}
               className={cn(
-                "flex items-center justify-between border-2 transition-colors",
+                "inline-flex h-10 items-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors",
                 selected
-                  ? "border-primary bg-primary-soft/50"
-                  : "border-border hover:border-primary",
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-foreground hover:border-primary",
               )}
             >
-              <div>
-                <p className="text-sm font-bold text-foreground">{STATUS_LABEL[status]}</p>
-                <p className="text-xs text-muted-foreground">{count} lamaran</p>
-              </div>
-              <StatusBadge status={status} />
-            </Card>
+              {status === "all" ? "Semua" : STATUS_LABEL[status]}
+              <span className="tabular-nums">{count}</span>
+            </button>
           );
         })}
       </div>
 
-      <section className="space-y-2.5">
-        <h3 className="text-sm font-bold text-muted-foreground">
-          {activeStatus === "all"
-            ? `Semua Lamaran (${shown.length})`
-            : `Tahap ${STATUS_LABEL[activeStatus]} (${shown.length})`}
-        </h3>
-        {shown.map((a) => {
-          const st = students.find((s) => s.id === a.studentId);
-          return (
-            <Card
-              key={a.id}
-              onClick={() => go({ name: "gb-student", id: a.studentId })}
-              className="flex flex-wrap items-center justify-between gap-3 hover:border-primary"
-            >
-              <div className="min-w-0">
-                <p className="font-bold text-foreground">
-                  {st?.name ?? "Siswa"} ·{" "}
-                  <span className="font-semibold text-primary">{a.company}</span>
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {a.position} · {st?.major ?? "Umum"} · Diperbarui {fmtDate(a.lastUpdated)}
-                </p>
-              </div>
-              <StatusBadge status={a.status} />
-            </Card>
-          );
-        })}
-        {shown.length === 0 && <Empty text="Belum ada lamaran pada tahap ini." />}
-      </section>
+      <Panel
+        title={activeStatus === "all" ? "Semua Lamaran" : `Tahap ${STATUS_LABEL[activeStatus]}`}
+        right={
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">{shown.length} lamaran</span>
+            <Btn size="sm" variant="outline" onClick={exportProgress} disabled={shown.length === 0}>
+              <Download className="h-4 w-4" /> Export CSV
+            </Btn>
+          </div>
+        }
+        flush
+      >
+        <div className="divide-y divide-border">
+          {shown.map((a) => {
+            const st = students.find((s) => s.id === a.studentId);
+            return (
+              <button
+                key={a.id}
+                onClick={() => go({ name: "gb-student", id: a.studentId })}
+                className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted md:px-5"
+              >
+                <span className="min-w-0">
+                  <span className="block font-bold text-foreground">
+                    {st?.name ?? "Siswa"} ·{" "}
+                    <span className="font-semibold text-primary">{a.company}</span>
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    {a.position} · {st?.major ?? "Umum"} · Diperbarui {fmtDate(a.lastUpdated)}
+                  </span>
+                </span>
+                <StatusBadge status={a.status} />
+              </button>
+            );
+          })}
+          {shown.length === 0 && (
+            <p className="p-5 text-sm text-muted-foreground">Belum ada lamaran pada tahap ini.</p>
+          )}
+        </div>
+      </Panel>
     </div>
   );
 }
@@ -872,37 +748,29 @@ export function GuruStats() {
         </Btn>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <p className="text-xs font-semibold text-muted-foreground">Persentase Siswa Diterima</p>
-          <p className="mt-1 text-3xl font-extrabold text-primary">{ps.placementPct}%</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {ps.placed} dari {ps.students} siswa telah diterima kerja.
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs font-semibold text-muted-foreground">Aktif Melamar</p>
-          <p className="mt-1 text-3xl font-extrabold text-foreground">{ps.active}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {ps.stageCount.none} siswa belum mencatat lamaran.
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs font-semibold text-muted-foreground">Rata-rata Lamaran / Siswa</p>
-          <p className="mt-1 text-3xl font-extrabold text-foreground">
-            {students.length ? (allApps.length / students.length).toFixed(1) : "0"}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Total {allApps.length} lamaran tercatat.
-          </p>
-        </Card>
-      </div>
+      <StatStrip
+        label="Rekap penempatan"
+        items={[
+          {
+            label: "Persentase Siswa Diterima",
+            value: `${ps.placementPct}%`,
+            note: `${ps.placed} dari ${ps.students} siswa telah diterima kerja.`,
+          },
+          {
+            label: "Aktif Melamar",
+            value: ps.active,
+            note: `${ps.stageCount.none} siswa belum mencatat lamaran.`,
+          },
+          {
+            label: "Rata-rata Lamaran / Siswa",
+            value: students.length ? (allApps.length / students.length).toFixed(1) : "0",
+            note: `Total ${allApps.length} lamaran tercatat.`,
+          },
+        ]}
+      />
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <h3 className="mb-4 text-base font-bold text-foreground">
-            Penempatan & Lamaran per Jurusan
-          </h3>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
+        <Panel title="Penempatan & Lamaran per Jurusan">
           {majorChartData.length === 0 ? (
             <Empty text="Belum ada data jurusan siswa." />
           ) : (
@@ -917,21 +785,27 @@ export function GuruStats() {
                         ?.fullJurusan ?? String(_label)
                     }
                   />
-                  <Bar dataKey="siswa" name="Total siswa" fill="#94a3b8" radius={[6, 6, 0, 0]} />
+                  <Bar
+                    dataKey="siswa"
+                    name="Total siswa"
+                    fill="var(--disabled)"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={40}
+                  />
                   <Bar
                     dataKey="diterima"
                     name="Diterima kerja"
-                    fill="#4f46e5"
-                    radius={[6, 6, 0, 0]}
+                    fill="var(--primary)"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={40}
                   />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
-        </Card>
+        </Panel>
 
-        <Card>
-          <h3 className="mb-3 text-base font-bold text-foreground">Tahap Karier Terjauh Siswa</h3>
+        <Panel title="Tahap Karier Terjauh Siswa">
           <div className="space-y-2.5">
             {(["accepted", "offer", "interview", "searching", "none"] as const).map((stage) => {
               const count = ps.stageCount[stage];
@@ -957,7 +831,7 @@ export function GuruStats() {
               );
             })}
           </div>
-        </Card>
+        </Panel>
       </div>
     </div>
   );
@@ -1043,10 +917,10 @@ export function GuruProfile() {
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
       <Card>
-        <h2 className="text-base font-bold text-foreground">Profil Pendidik BK</h2>
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-primary-soft px-3.5 py-2.5 text-xs font-bold text-primary">
+        <h2 className="text-base font-bold text-foreground">Profil Pendidik BKK</h2>
+        <div className="mt-3 flex items-center gap-2 rounded-lg bg-primary-soft px-3.5 py-2.5 text-xs font-bold text-primary">
           <Building2 className="h-4 w-4 shrink-0" /> {SCHOOL_NAME} (Eksklusif)
         </div>
         <form onSubmit={save} className="mt-4 space-y-4">
@@ -1088,7 +962,7 @@ export function GuruProfile() {
             yang dapat mendaftar.
           </p>
 
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3">
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary-soft px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold text-muted-foreground">Kode aktif saat ini</p>
               <p className="font-mono text-lg font-extrabold tracking-widest text-primary">
@@ -1102,14 +976,11 @@ export function GuruProfile() {
               disabled={!registrationCode}
               onClick={() => {
                 if (!registrationCode) return;
-                if (!navigator.clipboard) {
-                  toast.error("Browser tidak mendukung salin otomatis");
-                  return;
-                }
-                void navigator.clipboard
-                  .writeText(registrationCode)
-                  .then(() => toast.success("Kode akses disalin"))
-                  .catch(() => toast.error("Gagal menyalin kode akses"));
+                void copyText(registrationCode).then((ok) =>
+                  ok
+                    ? toast.success("Kode akses disalin")
+                    : toast.error("Gagal menyalin kode akses"),
+                );
               }}
             >
               <Copy className="h-4 w-4" /> Salin

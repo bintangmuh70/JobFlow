@@ -35,7 +35,7 @@ export const SITE_CONFIG = {
   schoolShortName: SCHOOL_SHORT_NAME,
   tagline: "Portal Karier & Pelacak Lamaran Kerja SMK Negeri 53 Jakarta",
   description:
-    "Portal eksklusif siswa dan Guru BK SMK Negeri 53 Jakarta untuk melacak lamaran kerja, jadwal seleksi, dan pemantauan karier.",
+    "Portal eksklusif siswa dan Guru BKK SMK Negeri 53 Jakarta untuk melacak lamaran kerja, jadwal seleksi, dan pemantauan karier.",
   domain: getBaseUrl(),
 
   // Kontak & Operasional BKK SMKN 53 Jakarta
@@ -62,14 +62,14 @@ export const SITE_CONFIG = {
     defaultTitle: "JobFlow — Portal Karier SMK Negeri 53 Jakarta",
     titleTemplate: "%s | JobFlow SMKN 53 Jakarta",
     defaultDescription:
-      "Portal eksklusif siswa dan Guru BK SMK Negeri 53 Jakarta untuk melacak lamaran kerja, jadwal tes & wawancara, serta pemantauan karier.",
+      "Portal eksklusif siswa dan Guru BKK SMK Negeri 53 Jakarta untuk melacak lamaran kerja, jadwal tes & wawancara, serta pemantauan karier.",
     keywords: [
       "JobFlow",
       "SMK Negeri 53 Jakarta",
       "SMKN 53 Jakarta",
       "BKK SMKN 53",
       "lamaran kerja SMK",
-      "guru BK",
+      "Guru BKK",
       "pelacak lamaran kerja",
       "karier siswa",
     ],

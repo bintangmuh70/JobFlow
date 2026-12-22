@@ -54,14 +54,24 @@ function defaultScreenForRole(role: Role): Screen {
   return role === "gurubk" ? { name: "gb-dashboard" } : { name: "home" };
 }
 
-function syncBrowserUrl(screen: Screen, mode: "push" | "replace") {
-  if (typeof window === "undefined") return;
+/** Jumlah langkah di dalam aplikasi yang bisa ditempuh mundur dari halaman ini. */
+function historyDepth(): number {
+  const depth = (window.history.state as { depth?: unknown } | null)?.depth;
+  return typeof depth === "number" ? depth : 0;
+}
+
+/**
+ * Samakan alamat di peramban dengan layar aplikasi. "push" menambah riwayat agar tombol Back
+ * kembali ke halaman sebelumnya; "replace" mengganti entri yang sekarang.
+ * Jangan dipanggil di dalam updater setState: router ikut memperbarui state saat URL berubah.
+ */
+function syncBrowserUrl(screen: Screen, mode: "push" | "replace", depth = historyDepth()) {
   const target = screenToPath(screen);
   if (window.location.pathname === target) return;
   if (mode === "push") {
-    window.history.pushState({ screen }, "", target);
+    window.history.pushState({ screen, depth: depth + 1 }, "", target);
   } else {
-    window.history.replaceState({ screen }, "", target);
+    window.history.replaceState({ screen, depth }, "", target);
   }
 }
 
@@ -86,7 +96,7 @@ interface Store {
   cvs: Cv[];
   checklists: Record<string, boolean[]>;
   guidanceNotes: GuidanceNote[];
-  /** Kode akses pendaftaran SMKN 53 (khusus Guru BK). */
+  /** Kode akses pendaftaran SMKN 53 (khusus Guru BKK). */
   registrationCode: string;
   loading: boolean;
   recoveryMode: boolean;
@@ -145,10 +155,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [guidanceNotes, setGuidanceNotes] = useState<GuidanceNote[]>([]);
   const [registrationCode, setRegistrationCode] = useState("");
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
-  const [stack, setStack] = useState<Screen[]>(() => {
-    if (typeof window === "undefined") return [{ name: "login" }];
+  const [screen, setScreen] = useState<Screen>(() => {
+    if (typeof window === "undefined") return { name: "login" };
     const initial = pathToScreen(window.location.pathname);
-    return [initial?.name === "register" ? { name: "register" } : { name: "login" }];
+    return initial?.name === "register" ? { name: "register" } : { name: "login" };
   });
   const [loading, setLoading] = useState(true);
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -194,8 +204,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         preferred && isAllowedForRole(preferred, acc.role)
           ? preferred
           : defaultScreenForRole(acc.role);
-      setStack([target]);
-      syncBrowserUrl(target, "replace");
+      setScreen(target);
+      syncBrowserUrl(target, "replace", 0);
       window.scrollTo(0, 0);
       try {
         await hydrateForAccount(acc);
@@ -223,7 +233,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 ? requested
                 : defaultScreenForRole(profile.role);
             setUser(profile);
-            setStack([target]);
+            setScreen(target);
             syncBrowserUrl(target, "replace");
             await hydrateForAccount(profile);
             return;
@@ -234,7 +244,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (active) {
           const fallback: Screen =
             requested?.name === "register" ? { name: "register" } : { name: "login" };
-          setStack([fallback]);
+          setScreen(fallback);
           syncBrowserUrl(fallback, "replace");
         }
       } catch (err) {
@@ -257,7 +267,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setChecklists({});
         setGuidanceNotes([]);
         setProfileSheetOpen(false);
-        setStack([{ name: "login" }]);
+        setScreen({ name: "login" });
         syncBrowserUrl({ name: "login" }, "replace");
       }
     });
@@ -273,19 +283,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const parsed = pathToScreen(window.location.pathname);
       if (!user) {
         const next: Screen = parsed?.name === "register" ? { name: "register" } : { name: "login" };
-        setStack([next]);
+        setScreen(next);
+        syncBrowserUrl(next, "replace");
         return;
       }
       const next =
         parsed && isAllowedForRole(parsed, user.role) ? parsed : defaultScreenForRole(user.role);
-      setStack([next]);
+      setScreen(next);
+      syncBrowserUrl(next, "replace");
       window.scrollTo(0, 0);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [user]);
-
-  const screen = stack[stack.length - 1] ?? { name: "login" };
 
   const store: Store = {
     apps: user?.role === "siswa" ? allApps : [],
@@ -307,27 +317,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setNotifAsked,
 
     go: (s) => {
-      setStack((st) => [...st, s]);
+      setScreen(s);
       syncBrowserUrl(s, "push");
       window.scrollTo(0, 0);
     },
     replace: (s) => {
-      setStack((st) => [...st.slice(0, -1), s]);
+      setScreen(s);
       syncBrowserUrl(s, "replace");
       window.scrollTo(0, 0);
     },
     back: () => {
-      setStack((st) => {
-        if (st.length > 1) {
-          const next = st.slice(0, -1);
-          const top = next[next.length - 1];
-          if (top) syncBrowserUrl(top, "replace");
-          return next;
-        }
-        const fallback = user ? defaultScreenForRole(user.role) : ({ name: "login" } as Screen);
-        syncBrowserUrl(fallback, "replace");
-        return [fallback];
-      });
+      // Ikut riwayat peramban supaya tombol Kembali dan tombol Back selalu searah
+      if (historyDepth() > 0) {
+        window.history.back();
+        return;
+      }
+      const fallback: Screen = user ? defaultScreenForRole(user.role) : { name: "login" };
+      setScreen(fallback);
+      syncBrowserUrl(fallback, "replace");
     },
 
     login: async (email, password, role) => {
@@ -387,7 +394,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setChecklists({});
       setGuidanceNotes([]);
       setProfileSheetOpen(false);
-      setStack([{ name: "login" }]);
+      setScreen({ name: "login" });
       syncBrowserUrl({ name: "login" }, "replace");
     },
 

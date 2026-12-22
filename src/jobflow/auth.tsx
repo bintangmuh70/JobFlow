@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import {
-  Briefcase,
   Eye,
   EyeOff,
   AlertCircle,
@@ -81,24 +80,26 @@ function AuthLayout({ children }: { children: ReactNode }) {
     },
     {
       icon: LineChart,
-      title: "Bimbingan Langsung Guru BK",
-      desc: "Terhubung langsung dengan Bursa Kerja Khusus (BKK) dan Guru BK untuk arahan karier dan rekap penempatan.",
+      title: "Bimbingan Langsung Guru BKK",
+      desc: "Terhubung langsung dengan Bursa Kerja Khusus (BKK) dan Guru BKK untuk arahan karier dan rekap penempatan.",
     },
   ];
 
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
       {/* Panel Identitas Resmi SMK Negeri 53 Jakarta */}
-      <aside className="bg-header relative flex flex-col justify-between overflow-hidden px-6 py-8 text-primary-foreground sm:px-10 lg:px-14 lg:py-12 xl:px-16">
+      <aside className="bg-header relative lg:border-b-0! flex flex-col justify-between overflow-hidden px-6 py-8 text-primary-foreground sm:px-10 lg:px-14 lg:py-12 xl:px-16">
         <div className="pointer-events-none absolute -right-28 -top-28 h-80 w-80 rounded-full bg-primary-foreground/10" />
         <div className="pointer-events-none absolute -bottom-36 -left-24 h-96 w-96 rounded-full bg-primary-foreground/5" />
 
         {/* Brand & Badge Sekolah */}
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary-foreground text-primary shadow-md">
-              <Briefcase className="h-6 w-6" strokeWidth={2.4} />
-            </span>
+            <img
+              src="/logo-jobflow.svg"
+              alt="Logo JobFlow"
+              className="h-12 w-12 rounded-xl ring-2 ring-white/40"
+            />
             <div>
               <span className="block text-xl font-extrabold leading-none tracking-tight">
                 {SITE_CONFIG.name}
@@ -119,7 +120,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
             Portal Karier & Pelacak Lamaran Kerja {SCHOOL_NAME}.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-primary-foreground/85 sm:text-[15px]">
-            Digunakan khusus bagi siswa tingkat akhir, alumni, dan Guru BK {SCHOOL_NAME} untuk
+            Digunakan khusus bagi siswa tingkat akhir, alumni, dan Guru BKK {SCHOOL_NAME} untuk
             mencatat proses seleksi kerja secara rapi dan terpantau.
           </p>
 
@@ -156,7 +157,9 @@ function AuthLayout({ children }: { children: ReactNode }) {
 
       {/* Panel Form Masuk / Daftar */}
       <main className="flex items-start justify-center px-5 py-8 sm:px-8 lg:items-center lg:px-12 lg:py-12">
-        <div className="w-full max-w-[440px]">{children}</div>
+        <div className="w-full max-w-[440px] [&_[type=submit]]:rounded-xl [&_input]:rounded-xl [&_select]:rounded-xl">
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -164,7 +167,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
 
 const ROLES: { value: Role; label: string; icon: typeof UserRound }[] = [
   { value: "siswa", label: "Siswa / Alumni", icon: GraduationCap },
-  { value: "gurubk", label: "Guru BK", icon: UserRound },
+  { value: "gurubk", label: "Guru BKK", icon: UserRound },
 ];
 
 export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
@@ -301,7 +304,7 @@ export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
           </div>
           <Btn type="submit" disabled={submitting} className="w-full">
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {submitting ? "Memeriksa…" : `Masuk sebagai ${role === "siswa" ? "Siswa" : "Guru BK"}`}
+            {submitting ? "Memeriksa…" : `Masuk sebagai ${role === "siswa" ? "Siswa" : "Guru BKK"}`}
           </Btn>
         </form>
 
@@ -318,7 +321,7 @@ export function Login({ initialEmail }: { initialEmail?: string | undefined }) {
           </p>
         ) : (
           <p className="mt-5 flex items-start gap-2 rounded-xl bg-info-soft px-3.5 py-2.5 text-xs leading-relaxed text-info-foreground">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> Akun Guru BK dikelola langsung oleh
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> Akun Guru BKK dikelola langsung oleh
             admin BKK {SCHOOL_NAME} dan tidak dibuka untuk pendaftaran mandiri.
           </p>
         )}
@@ -531,7 +534,7 @@ export function Register() {
           <Field
             label="Kode akses SMKN 53"
             error={err.registrationCode}
-            hint="Minta kode terbaru ke Guru BK"
+            hint="Minta kode terbaru ke Guru BKK"
           >
             <div className="relative">
               <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

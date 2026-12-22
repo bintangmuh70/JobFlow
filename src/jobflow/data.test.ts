@@ -83,3 +83,30 @@ describe("Roles, statuses and placement", () => {
     expect(furthestStage([])).toBe("none");
   });
 });
+
+import { needsFollowUp } from "./data";
+describe("Pengingat follow-up (QA HOME-04)", () => {
+  const now = new Date(2026, 10, 26, 18);
+  const base = seed(now).find((a) => a.id === "telkom")!;
+  const app = { ...base, schedules: [], lastUpdated: now };
+
+  it("muncul untuk lamaran lama yang baru dicatat hari ini", () => {
+    expect(needsFollowUp({ ...app, appliedDate: new Date(2026, 10, 12, 9) }, now)).toBe(true);
+  });
+  it("batasnya tepat 7 hari kerja, akhir pekan tidak dihitung", () => {
+    expect(needsFollowUp({ ...app, appliedDate: new Date(2026, 10, 17, 9) }, now)).toBe(true);
+    expect(needsFollowUp({ ...app, appliedDate: new Date(2026, 10, 18, 9) }, now)).toBe(false);
+  });
+  it("tidak muncul bila sudah follow-up, status berubah, atau ada jadwal baru", () => {
+    const old = { ...app, appliedDate: new Date(2026, 10, 2, 9) };
+    const at = new Date(2026, 10, 30, 9);
+    expect(needsFollowUp({ ...old, followedUp: true }, now)).toBe(false);
+    expect(needsFollowUp({ ...old, status: "screening" }, now)).toBe(false);
+    expect(
+      needsFollowUp(
+        { ...old, schedules: [{ id: "s", type: "Tes", at, remind: "1 jam sebelumnya" }] },
+        now,
+      ),
+    ).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Btn, Field, Input, Header, Select } from "./ui";
+import { Btn, Field, Input, Header, PageBody, Panel, Select } from "./ui";
 import { useStore } from "./store";
 import { SOURCES } from "./data";
 
@@ -72,80 +72,88 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
   };
 
   return (
-    <div className="min-h-screen">
+    <div>
       <Header
         title={ex ? "Edit lamaran" : "Catat lamaran"}
         subtitle={ex ? ex.company : "Tambahkan lamaran baru"}
         onBack={back}
       />
-      <form onSubmit={submit} noValidate className="px-5 pt-6 pb-32 md:px-8 md:pt-8 md:pb-16">
-        <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 md:gap-x-5 md:rounded-2xl md:border md:border-border md:bg-card md:p-7 md:shadow-card">
-          <Field label="Perusahaan *" error={err.company}>
-            <Input
-              value={f.company}
-              onChange={(e) => set("company", e.target.value)}
-              placeholder="Contoh: Tokopedia"
-              err={!!err.company}
-            />
-          </Field>
-          <Field label="Posisi *" error={err.position}>
-            <Input
-              value={f.position}
-              onChange={(e) => set("position", e.target.value)}
-              placeholder="Contoh: Junior Data Analyst"
-              err={!!err.position}
-            />
-          </Field>
-          <Field label="Tanggal apply *" error={err.date}>
-            <Input
-              type="date"
-              value={f.date}
-              onChange={(e) => set("date", e.target.value)}
-              err={!!err.date}
-            />
-          </Field>
-          <Field label="Dilamar lewat">
-            <Select
-              value={f.source}
-              onChange={(v) => set("source", v)}
-              options={SOURCES.map((s) => ({ value: s, label: s }))}
-            />
-          </Field>
-          <Field label="Lokasi">
-            <Input
-              value={f.location}
-              onChange={(e) => set("location", e.target.value)}
-              placeholder="Contoh: Jakarta Selatan"
-            />
-          </Field>
-          <Field label="Tautan lowongan" error={err.url}>
-            <Input
-              type="url"
-              inputMode="url"
-              value={f.url}
-              onChange={(e) => set("url", e.target.value)}
-              placeholder="https://"
-              err={!!err.url}
-            />
-          </Field>
-          <Field label="Ekspektasi gaji">
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-foreground">
-                Rp
-              </span>
-              <Input
-                inputMode="numeric"
-                value={f.salary}
-                placeholder="7.000.000"
-                className="pl-11"
-                onChange={(e) => {
-                  const n = e.target.value.replace(/\D/g, "");
-                  set("salary", n ? Number(n).toLocaleString("id-ID") : "");
-                }}
-              />
+      <PageBody>
+        <form onSubmit={submit} noValidate className="mx-auto max-w-4xl space-y-5 pb-20 md:pb-0">
+          <Panel title="Lowongan">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 md:gap-x-5">
+              <Field label="Perusahaan *" error={err.company}>
+                <Input
+                  value={f.company}
+                  onChange={(e) => set("company", e.target.value)}
+                  placeholder="Contoh: Tokopedia"
+                  err={!!err.company}
+                />
+              </Field>
+              <Field label="Posisi *" error={err.position}>
+                <Input
+                  value={f.position}
+                  onChange={(e) => set("position", e.target.value)}
+                  placeholder="Contoh: Junior Data Analyst"
+                  err={!!err.position}
+                />
+              </Field>
+              <Field label="Lokasi">
+                <Input
+                  value={f.location}
+                  onChange={(e) => set("location", e.target.value)}
+                  placeholder="Contoh: Jakarta Selatan"
+                />
+              </Field>
+              <Field label="Tautan lowongan" error={err.url}>
+                <Input
+                  type="url"
+                  inputMode="url"
+                  value={f.url}
+                  onChange={(e) => set("url", e.target.value)}
+                  placeholder="https://"
+                  err={!!err.url}
+                />
+              </Field>
             </div>
-          </Field>
-          <div className="md:col-span-2">
+          </Panel>
+          <Panel title="Lamaranmu">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 md:gap-x-5">
+              <Field label="Tanggal apply *" error={err.date}>
+                <Input
+                  type="date"
+                  value={f.date}
+                  onChange={(e) => set("date", e.target.value)}
+                  err={!!err.date}
+                />
+              </Field>
+              <Field label="Dilamar lewat">
+                <Select
+                  value={f.source}
+                  onChange={(v) => set("source", v)}
+                  options={SOURCES.map((s) => ({ value: s, label: s }))}
+                />
+              </Field>
+              <Field label="Ekspektasi gaji">
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-foreground">
+                    Rp
+                  </span>
+                  <Input
+                    inputMode="numeric"
+                    value={f.salary}
+                    placeholder="7.000.000"
+                    className="pl-11"
+                    onChange={(e) => {
+                      const n = e.target.value.replace(/\D/g, "");
+                      set("salary", n ? Number(n).toLocaleString("id-ID") : "");
+                    }}
+                  />
+                </div>
+              </Field>
+            </div>
+          </Panel>
+          <Panel title="Catatan">
             <Field
               label="Catatan profil perusahaan"
               hint="Opsional — muncul saat persiapan wawancara"
@@ -155,11 +163,12 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
                 value={f.companyNotes}
                 onChange={(e) => set("companyNotes", e.target.value)}
                 placeholder="Catat produk utama, visi, atau hal penting tentang perusahaan ini…"
-                className="w-full rounded-xl border border-input bg-card p-3.5 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25"
+                className="w-full rounded-lg border border-input bg-card p-3.5 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25"
               />
             </Field>
-          </div>
-          <div className="fixed bottom-0 left-1/2 z-20 w-full -translate-x-1/2 border-t border-border bg-card px-5 py-3 md:static md:col-span-2 md:flex md:translate-x-0 md:justify-end md:gap-3 md:border-0 md:bg-transparent md:px-0 md:pb-0 md:pt-2">
+          </Panel>
+
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card px-5 py-3 md:static md:flex md:justify-end md:gap-3 md:border-0 md:bg-transparent md:p-0">
             <Btn type="button" variant="outline" onClick={back} className="hidden md:inline-flex">
               Batal
             </Btn>
@@ -167,8 +176,8 @@ export function FormScreen({ editId }: { editId?: string | undefined }) {
               {saving ? "Menyimpan…" : "Simpan lamaran"}
             </Btn>
           </div>
-        </div>
-      </form>
+        </form>
+      </PageBody>
     </div>
   );
 }

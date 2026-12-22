@@ -32,7 +32,7 @@ function Screens() {
   if (screen.name === "register") return <Register />;
   if (screen.name.startsWith("gb-")) {
     return (
-      <Suspense fallback={<LoadingView label="Memuat Portal Guru BK…" />}>
+      <Suspense fallback={<LoadingView label="Memuat Portal Guru BKK…" />}>
         <GuruPortal />
       </Suspense>
     );
